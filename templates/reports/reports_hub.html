@@ -1,0 +1,120 @@
+{% extends 'base.html' %}
+{% load crm_filters %}
+{% block title %}Financial Reports — {{ crm_company_name }}{% endblock %}
+{% block page_heading %}Financial Reports &amp; Analytics{% endblock %}
+
+{% block content %}
+<!-- Report Selector Tabs -->
+<div class="report-tabs-bar mb-3 no-print">
+  {% for key, label, icon in report_tabs %}
+  <a href="?type={{ key }}" class="report-tab-chip {% if report_type == key %}active{% endif %}">
+    <span class="material-symbols-outlined" style="font-size: 17px;">{{ icon }}</span>
+    <span>{{ label }}</span>
+  </a>
+  {% endfor %}
+</div>
+
+<!-- Filters & Export Actions -->
+<div class="md3-card mb-3 no-print">
+  <div class="md3-card-body py-3">
+    <form method="get" class="row g-2 align-items-end">
+      <input type="hidden" name="type" value="{{ report_type }}">
+      <div class="col-6 col-md-2">
+        <label class="md3-field-label">From Date</label>
+        <input type="date" name="date_from" value="{{ filters.date_from }}" class="md3-input">
+      </div>
+      <div class="col-6 col-md-2">
+        <label class="md3-field-label">To Date</label>
+        <input type="date" name="date_to" value="{{ filters.date_to }}" class="md3-input">
+      </div>
+      {% if report_type in 'haji,pending,fully_paid,partially_paid,unpaid,reference' %}
+      <div class="col-12 col-md-3">
+        <label class="md3-field-label">Search</label>
+        <input type="text" name="q" value="{{ filters.q }}" class="md3-input" placeholder="Name, UTR / ref, phone...">
+      </div>
+      {% endif %}
+      {% if report_type == 'reference' %}
+      <div class="col-6 col-md-2">
+        <label class="md3-field-label">Mode</label>
+        <select name="payment_mode" class="md3-select">
+          <option value="">All Modes</option>
+          {% for val, label in mode_choices %}
+          <option value="{{ val }}" {% if filters.payment_mode == val %}selected{% endif %}>{{ label }}</option>
+          {% endfor %}
+        </select>
+      </div>
+      {% endif %}
+      <div class="col-12 col-md d-flex flex-wrap gap-2 justify-content-md-end">
+        <button type="submit" class="md3-btn md3-btn-primary">Run Report</button>
+        <a href="?type={{ report_type }}" class="md3-btn md3-btn-outlined">Reset</a>
+        <a href="?{{ request.GET.urlencode }}{% if not request.GET.urlencode %}type={{ report_type }}{% endif %}&export=excel" class="md3-btn md3-btn-tonal">
+          <span class="material-symbols-outlined" style="font-size: 17px;">table_view</span>
+          <span>Excel</span>
+        </a>
+        <a href="?{{ request.GET.urlencode }}{% if not request.GET.urlencode %}type={{ report_type }}{% endif %}&export=pdf" class="md3-btn md3-btn-outlined">
+          <span class="material-symbols-outlined" style="font-size: 17px;">picture_as_pdf</span>
+          <span>PDF</span>
+        </a>
+        <button type="button" onclick="window.print()" class="md3-btn md3-btn-outlined">
+          <span class="material-symbols-outlined" style="font-size: 17px;">print</span>
+          <span>Print</span>
+        </button>
+      </div>
+    </form>
+  </div>
+</div>
+
+<!-- Report Output Table -->
+<div class="md3-card overflow-hidden">
+  <div class="md3-card-header">
+    <h2 class="md3-card-title">
+      <span class="material-symbols-outlined">analytics</span>
+      <span>{{ report_title }}</span>
+    </h2>
+    <span class="md3-badge badge-neutral tabular-nums">{{ rows|length }} row(s)</span>
+  </div>
+  <div class="table-responsive">
+    <table class="md3-table">
+      <thead>
+        <tr>
+          {% for h in headers %}
+          <th class="{% if forloop.counter0 in decimal_cols %}text-end{% endif %}">{{ h }}</th>
+          {% endfor %}
+        </tr>
+      </thead>
+      <tbody>
+        {% for row in rows %}
+        <tr>
+          {% for val in row %}
+          <td class="{% if forloop.counter0 in decimal_cols %}text-end tabular-nums fw-semibold{% endif %}">
+            {% if forloop.counter0 in decimal_cols %}
+              {{ val|inr }}
+            {% else %}
+              {{ val }}
+            {% endif %}
+          </td>
+          {% endfor %}
+        </tr>
+        {% empty %}
+        <tr><td colspan="{{ headers|length }}" class="text-center py-4 text-muted">No records match the selected report criteria.</td></tr>
+        {% endfor %}
+      </tbody>
+      {% if summary_row and rows %}
+      <tfoot>
+        <tr style="background: var(--md-sys-color-surface-container-high); font-weight: 700;">
+          {% for val in summary_row %}
+          <td class="py-3 px-3 {% if forloop.counter0 in decimal_cols %}text-end tabular-nums{% endif %}">
+            {% if forloop.counter0 in decimal_cols %}
+              {{ val|inr }}
+            {% else %}
+              {{ val }}
+            {% endif %}
+          </td>
+          {% endfor %}
+        </tr>
+      </tfoot>
+      {% endif %}
+    </table>
+  </div>
+</div>
+{% endblock %}

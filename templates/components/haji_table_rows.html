@@ -1,0 +1,92 @@
+{% load crm_filters %}
+<div class="md3-card overflow-hidden">
+  <div class="table-responsive">
+    <table class="md3-table">
+      <thead>
+        <tr>
+          <th>Serial</th>
+          <th>Haji</th>
+          <th>Passport No.</th>
+          <th>Tentative Travel</th>
+          <th>Mobile</th>
+          <th>Package</th>
+          <th class="text-end">Agreement</th>
+          <th class="text-end">Paid</th>
+          <th class="text-end">Pending</th>
+          <th>Status</th>
+          <th class="text-end">Action</th>
+        </tr>
+      </thead>
+      <tbody>
+        {% for haji in page_obj %}
+        {% with booking=haji.primary_booking pp=haji.passport_status_info %}
+        <tr>
+          <td class="tabular-nums fw-semibold">{{ haji.formatted_serial }}</td>
+          <td>
+            <div class="d-flex align-items-center gap-2">
+              {% if haji.photo %}
+              <img src="{% url 'documents:haji_photo' haji.pk %}" alt="{{ haji.display_name }}" style="width:36px;height:36px;border-radius:8px;object-fit:cover;" loading="lazy">
+              {% else %}
+              <div style="width:36px;height:36px;border-radius:8px;background:var(--md-sys-color-primary-container);color:var(--md-sys-color-primary);display:flex;align-items:center;justify-content:center;font-weight:700;font-size:13px;">{{ haji.initials }}</div>
+              {% endif %}
+              <a href="{% url 'hajis:detail' haji.pk %}" class="fw-semibold text-decoration-none" style="color: var(--md-sys-color-primary);">
+                {{ haji.display_name }}
+              </a>
+            </div>
+          </td>
+          <td class="tabular-nums">
+            {% if request.user.can_view_sensitive_identity %}
+              <div>{{ haji.passport_number|default:"—" }}</div>
+              {% if pp.is_warning %}
+              <span class="md3-badge {{ pp.badge_class }}" style="font-size: 10px; padding: 2px 7px;">{{ pp.label }}</span>
+              {% endif %}
+            {% else %}
+              {{ haji.masked_passport }}
+            {% endif %}
+          </td>
+          <td class="small">
+            {% if haji.departure_place or haji.arrival_place %}
+            <div>{{ haji.departure_place|default:"—" }} &rarr; {{ haji.arrival_place|default:"—" }}</div>
+            {% endif %}
+            {% if haji.tentative_departure_date %}
+            <div class="text-muted tabular-nums" style="font-size: 11.5px;">Dep: {{ haji.tentative_departure_date|date:"d-M-Y" }}</div>
+            {% endif %}
+            {% if not haji.departure_place and not haji.arrival_place and not haji.tentative_departure_date %}—{% endif %}
+          </td>
+          <td class="tabular-nums">{{ haji.contact_number }}</td>
+          <td>
+            {% if booking %}
+              {{ booking.package_name_snapshot }}
+              <div class="text-muted" style="font-size: 11.5px;">{{ booking.room_sharing }}</div>
+            {% else %}
+              <span class="text-muted">—</span>
+            {% endif %}
+          </td>
+          <td class="text-end tabular-nums fw-semibold">{% if booking %}{{ booking.agreement_amount|inr }}{% else %}—{% endif %}</td>
+          <td class="text-end tabular-nums text-success fw-semibold">{% if booking %}{{ booking.total_paid|inr }}{% else %}—{% endif %}</td>
+          <td class="text-end tabular-nums fw-semibold {% if booking and booking.pending_amount > 0 %}text-danger{% else %}text-success{% endif %}">
+            {% if booking %}{{ booking.pending_amount|inr }}{% else %}—{% endif %}
+          </td>
+          <td>
+            {% if booking %}
+            <span class="md3-badge {{ booking.status_badge_class }}">{{ booking.get_payment_status_display }}</span>
+            {% else %}
+            <span class="md3-badge badge-neutral">No Booking</span>
+            {% endif %}
+          </td>
+          <td class="text-end">
+            <a href="{% url 'hajis:detail' haji.pk %}" class="md3-btn md3-btn-sm md3-btn-outlined">View Details</a>
+          </td>
+        </tr>
+        {% endwith %}
+        {% empty %}
+        <tr>
+          <td colspan="11" class="text-center py-4 text-muted">No Haji records match your filters.</td>
+        </tr>
+        {% endfor %}
+      </tbody>
+    </table>
+  </div>
+</div>
+
+{% include 'components/pagination.html' %}

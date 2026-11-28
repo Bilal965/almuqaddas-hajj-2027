@@ -1,0 +1,88 @@
+{% extends 'base.html' %}
+{% load crm_filters %}
+{% block title %}Packages — {{ crm_company_name }}{% endblock %}
+{% block page_heading %}Travel Packages{% endblock %}
+
+{% block content %}
+<div class="md3-card mb-3">
+  <div class="md3-card-body py-3">
+    <form method="get" class="row g-2 align-items-end">
+      <div class="col-12 col-md-5">
+        <label class="md3-field-label">Search Packages</label>
+        <input type="text" name="q" value="{{ q }}" class="md3-input" placeholder="Package name, category, duration...">
+      </div>
+      <div class="col-6 col-md-3">
+        <label class="md3-field-label">Status</label>
+        <select name="status" class="md3-select">
+          <option value="">All</option>
+          <option value="active" {% if status_filter == 'active' %}selected{% endif %}>Active</option>
+          <option value="inactive" {% if status_filter == 'inactive' %}selected{% endif %}>Inactive</option>
+        </select>
+      </div>
+      <div class="col-6 col-md-4 d-flex gap-2 justify-content-end">
+        <button type="submit" class="md3-btn md3-btn-tonal">Filter</button>
+        {% if request.user.can_manage_packages %}
+        <a href="{% url 'packages:create' %}" class="md3-btn md3-btn-primary">
+          <span class="material-symbols-outlined" style="font-size: 18px;">add</span>
+          <span>Add Package</span>
+        </a>
+        {% endif %}
+      </div>
+    </form>
+  </div>
+</div>
+
+<div class="row g-3">
+  {% for pkg in packages %}
+  <div class="col-12 col-md-6 col-xl-4">
+    <div class="md3-card h-100 d-flex flex-column">
+      <div class="md3-card-header">
+        <div>
+          <span class="md3-badge badge-overpaid mb-1">{{ pkg.get_category_display }}</span>
+          <h3 class="h6 fw-bold mb-0">{{ pkg.name }}</h3>
+        </div>
+        {% if pkg.is_active %}
+        <span class="md3-badge badge-paid">Active</span>
+        {% else %}
+        <span class="md3-badge badge-neutral">Inactive</span>
+        {% endif %}
+      </div>
+      <div class="md3-card-body flex-grow-1">
+        <div class="d-flex justify-content-between mb-2 small">
+          <span class="text-muted">Duration</span>
+          <span class="fw-semibold">{{ pkg.duration }}</span>
+        </div>
+        <div class="d-flex justify-content-between mb-2 small">
+          <span class="text-muted">Standard Rate</span>
+          <span class="fw-bold fs-6 tabular-nums" style="color: var(--md-sys-color-primary);">{{ pkg.standard_rate|inr }}</span>
+        </div>
+        <div class="d-flex justify-content-between mb-3 small">
+          <span class="text-muted">Active Bookings</span>
+          <span class="fw-semibold tabular-nums">{{ pkg.booking_count }}</span>
+        </div>
+        {% if pkg.description %}
+        <p class="small text-muted mb-0">{{ pkg.description|truncatewords:24 }}</p>
+        {% endif %}
+      </div>
+      {% if request.user.can_manage_packages %}
+      <div class="haji-card-footer">
+        <a href="{% url 'packages:edit' pkg.pk %}" class="md3-btn md3-btn-sm md3-btn-outlined">Edit Package</a>
+        <form method="post" action="{% url 'packages:toggle' pkg.pk %}">
+          {% csrf_token %}
+          <button type="submit" class="md3-btn md3-btn-sm {% if pkg.is_active %}md3-btn-danger-outlined{% else %}md3-btn-tonal{% endif %}">
+            {% if pkg.is_active %}Deactivate{% else %}Activate{% endif %}
+          </button>
+        </form>
+      </div>
+      {% endif %}
+    </div>
+  </div>
+  {% empty %}
+  <div class="col-12">
+    <div class="md3-card p-5 text-center text-muted">
+      No travel packages configured yet.
+    </div>
+  </div>
+  {% endfor %}
+</div>
+{% endblock %}

@@ -1,0 +1,130 @@
+{% extends 'base.html' %}
+{% block title %}{{ page_title }} — {{ crm_company_name }}{% endblock %}
+{% block page_heading %}{{ page_title }}{% endblock %}
+
+{% block content %}
+<div id="paymentFormRoot" data-booking-api="{% url 'bookings:haji_booking_json' 0 %}" class="row g-4">
+  <div class="col-12 col-lg-7">
+    <div class="md3-card">
+      <div class="md3-card-header">
+        <h2 class="md3-card-title">
+          <span class="material-symbols-outlined">add_card</span>
+          <span>Record Payment Transaction</span>
+        </h2>
+        <a href="{% url 'payments:register' %}" class="md3-btn md3-btn-sm md3-btn-outlined">View Register</a>
+      </div>
+      <div class="md3-card-body">
+        <form method="post" enctype="multipart/form-data" novalidate>
+          {% csrf_token %}
+          {% if form.non_field_errors %}
+          <div class="alert alert-danger rounded-3 mb-3">{{ form.non_field_errors }}</div>
+          {% endif %}
+
+          <div class="row g-3">
+            <div class="col-12 col-md-6">
+              <label for="{{ form.haji.id_for_label }}" class="md3-field-label">{{ form.haji.label }} *</label>
+              {{ form.haji }}
+              {% for err in form.haji.errors %}<div class="md3-error-text">{{ err }}</div>{% endfor %}
+            </div>
+            <div class="col-12 col-md-6">
+              <label for="{{ form.booking.id_for_label }}" class="md3-field-label">{{ form.booking.label }} *</label>
+              {{ form.booking }}
+              {% for err in form.booking.errors %}<div class="md3-error-text">{{ err }}</div>{% endfor %}
+            </div>
+            <div class="col-12 col-sm-6">
+              <label for="{{ form.payment_mode.id_for_label }}" class="md3-field-label">{{ form.payment_mode.label }} *</label>
+              {{ form.payment_mode }}
+              {% for err in form.payment_mode.errors %}<div class="md3-error-text">{{ err }}</div>{% endfor %}
+            </div>
+            <div class="col-12 col-sm-6">
+              <label for="{{ form.transaction_date.id_for_label }}" class="md3-field-label">{{ form.transaction_date.label }} *</label>
+              {{ form.transaction_date }}
+              {% for err in form.transaction_date.errors %}<div class="md3-error-text">{{ err }}</div>{% endfor %}
+            </div>
+            <div class="col-12 col-sm-6">
+              <label for="{{ form.reference_no.id_for_label }}" class="md3-field-label">{{ form.reference_no.label }}</label>
+              {{ form.reference_no }}
+              {% for err in form.reference_no.errors %}<div class="md3-error-text">{{ err }}</div>{% endfor %}
+            </div>
+            <div class="col-12 col-sm-6">
+              <label for="{{ form.amount.id_for_label }}" class="md3-field-label">{{ form.amount.label }} *</label>
+              {{ form.amount }}
+              {% for err in form.amount.errors %}<div class="md3-error-text">{{ err }}</div>{% endfor %}
+            </div>
+            <div class="col-12">
+              <label for="{{ form.receipt_file.id_for_label }}" class="md3-field-label">{{ form.receipt_file.label }}</label>
+              {{ form.receipt_file }}
+              <div class="md3-help-text">PDF, JPG, PNG, or WEBP up to 5 MB.</div>
+              {% for err in form.receipt_file.errors %}<div class="md3-error-text">{{ err }}</div>{% endfor %}
+            </div>
+            <div class="col-12">
+              <label for="{{ form.remarks.id_for_label }}" class="md3-field-label">{{ form.remarks.label }}</label>
+              {{ form.remarks }}
+              {% for err in form.remarks.errors %}<div class="md3-error-text">{{ err }}</div>{% endfor %}
+            </div>
+          </div>
+
+          <div class="d-flex justify-content-end gap-2 mt-4 pt-3 border-top">
+            <a href="{% url 'payments:register' %}" class="md3-btn md3-btn-outlined">Cancel</a>
+            <button type="submit" class="md3-btn md3-btn-primary">
+              <span class="material-symbols-outlined" style="font-size: 18px;">save</span>
+              <span>Save Payment</span>
+            </button>
+          </div>
+        </form>
+      </div>
+    </div>
+  </div>
+
+  <!-- Auto-populated Haji & Package Snapshot Card -->
+  <div class="col-12 col-lg-5">
+    <div class="md3-card">
+      <div class="md3-card-header">
+        <h3 class="md3-card-title">
+          <span class="material-symbols-outlined">fact_check</span>
+          <span>Auto-Populated Booking Summary</span>
+        </h3>
+      </div>
+      <div class="md3-card-body">
+        <div class="row g-3 small">
+          <div class="col-6">
+            <div class="text-muted">Haji Name</div>
+            <div id="previewFirstName" class="fw-bold fs-6">—</div>
+          </div>
+          <div class="col-6">
+            <div class="text-muted">Surname</div>
+            <div id="previewSurname" class="fw-bold fs-6">—</div>
+          </div>
+          <div class="col-12">
+            <div class="text-muted">Package Name</div>
+            <div id="previewPackage" class="fw-semibold">—</div>
+          </div>
+          <div class="col-6">
+            <div class="text-muted">Room Sharing</div>
+            <div id="previewSharing" class="fw-semibold">—</div>
+          </div>
+          <div class="col-6">
+            <div class="text-muted">Package Rate</div>
+            <div id="previewRate" class="fw-semibold tabular-nums">—</div>
+          </div>
+        </div>
+        <hr>
+        <div class="row g-3">
+          <div class="col-4">
+            <div class="text-muted small">Agreement</div>
+            <div id="previewAgreed" class="fw-bold tabular-nums">—</div>
+          </div>
+          <div class="col-4">
+            <div class="text-muted small">Paid</div>
+            <div id="previewPaid" class="fw-bold text-success tabular-nums">—</div>
+          </div>
+          <div class="col-4">
+            <div class="text-muted small">Pending</div>
+            <div id="previewPending" class="fw-bold text-danger tabular-nums">—</div>
+          </div>
+        </div>
+      </div>
+    </div>
+  </div>
+</div>
+{% endblock %}

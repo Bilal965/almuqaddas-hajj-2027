@@ -1,0 +1,164 @@
+"""PaymentTransaction and PaymentReceipt models."""
+import os
+import uuid
+from decimal import Decimal
+from django.conf import settings
+from django.core.validators import MinValueValidator
+from django.db import models, transaction
+from django.db.models import Max
+from django.utils import timezone
+
+
+def receipt_upload_path(instance, filename):
+    ext = os.path.splitext(filename)[1].lower() or '.pdf'
+    return f'receipts/{uuid.uuid4().hex}{ext}'
+
+
+class PaymentTransaction(models.Model):
+    """Represents a single financial payment entry linked to a Haji booking."""
+
+    MODE_CASH = 'Cash'
+    MODE_BANK_TRANSFER = 'Bank Transfer'
+    MODE_UPI = 'UPI'
+    MODE_CHEQUE = 'Cheque'
+    MODE_OTHER = 'Other'
+
+    MODE_CHOICES = (
+        (MODE_CASH, 'Cash'),
+        (MODE_BANK_TRANSFER, 'Bank Transfer'),
+        (MODE_UPI, 'UPI'),
+        (MODE_CHEQUE, 'Cheque'),
+        (MODE_OTHER, 'Other'),
+    )
+
+    STATUS_SUCCESS = 'SUCCESS'
+    STATUS_REVERSED = 'REVERSED'
+
+    STATUS_CHOICES = (
+        (STATUS_SUCCESS, 'Completed'),
+        (STATUS_REVERSED, 'Reversed'),
+    )
+
+    sr_no = models.PositiveIntegerField(unique=True, editable=False, db_index=True)
+    booking = models.ForeignKey(
+        'bookings.Booking',
+        on_delete=models.PROTECT,
+        related_name='transactions',
+    )
+    haji = models.ForeignKey(
+        'hajis.Haji',
+        on_delete=models.PROTECT,
+        related_name='transactions',
+    )
+    payment_mode = models.CharField(max_length=30, choices=MODE_CHOICES, db_index=True)
+    transaction_date = models.DateField(default=timezone.localdate, db_index=True)
+    reference_no = models.CharField(
+        max_length=100,
+        blank=True,
+        db_index=True,
+        help_text='UTR / Cheque / Transaction Reference Number',
+    )
+    amount = models.DecimalField(
+        max_digits=12,
+        decimal_places=2,
+        validators=[MinValueValidator(Decimal('0.01'))],
+    )
+    remarks = models.TextField(blank=True)
+
+    status = models.CharField(
+        max_length=20,
+        choices=STATUS_CHOICES,
+        default=STATUS_SUCCESS,
+        db_index=True,
+    )
+    reversal_reason = models.TextField(blank=True)
+    reversed_by = models.ForeignKey(
+        settings.AUTH_USER_MODEL,
+        on_delete=models.SET_NULL,
+        null=True,
+        blank=True,
+        related_name='reversed_transactions',
+    )
+    reversed_at = models.DateTimeField(null=True, blank=True)
+
+    created_by = models.ForeignKey(
+        settings.AUTH_USER_MODEL,
+        on_delete=models.SET_NULL,
+        null=True,
+        blank=True,
+        related_name='created_transactions',
+    )
+    updated_by = models.ForeignKey(
+        settings.AUTH_USER_MODEL,
+        on_delete=models.SET_NULL,
+        null=True,
+        blank=True,
+        related_name='updated_transactions',
+    )
+    created_at = models.DateTimeField(auto_now_add=True)
+    updated_at = models.DateTimeField(auto_now=True)
+
+    class Meta:
+        ordering = ['-transaction_date', '-sr_no']
+        indexes = [
+            models.Index(fields=['status', 'transaction_date']),
+            models.Index(fields=['haji', 'status']),
+            models.Index(fields=['reference_no']),
+        ]
+
+    def save(self, *args, **kwargs):
+        if self.reference_no:
+            self.reference_no = self.reference_no.strip().upper()
+        if not self.haji_id and self.booking_id:
+            self.haji_id = self.booking.haji_id
+
+        if not self.sr_no:
+            with transaction.atomic():
+                max_sr = PaymentTransaction.objects.aggregate(max_sr=Max('sr_no'))['max_sr'] or 0
+                self.sr_no = max_sr + 1
+                super().save(*args, **kwargs)
+                return
+        super().save(*args, **kwargs)
+
+    def __str__(self):
+        return f'TXN #{self.sr_no} - {self.haji.display_name} - ₹{self.amount}'
+
+    @property
+    def is_reversed(self):
+        return self.status == self.STATUS_REVERSED
+
+
+class PaymentReceipt(models.Model):
+    """Stores receipt metadata and optional uploaded receipt file for a PaymentTransaction."""
+
+    transaction = models.OneToOneField(
+        PaymentTransaction,
+        on_delete=models.CASCADE,
+        related_name='receipt',
+    )
+    receipt_number = models.CharField(max_length=40, unique=True, editable=False)
+    file = models.FileField(upload_to=receipt_upload_path, blank=True, null=True)
+    original_filename = models.CharField(max_length=255, blank=True)
+    mime_type = models.CharField(max_length=100, blank=True)
+    file_size = models.PositiveIntegerField(default=0)
+    uploaded_by = models.ForeignKey(
+        settings.AUTH_USER_MODEL,
+        on_delete=models.SET_NULL,
+        null=True,
+        blank=True,
+        related_name='uploaded_receipts',
+    )
+    uploaded_at = models.DateTimeField(auto_now_add=True)
+
+    class Meta:
+        ordering = ['-uploaded_at']
+
+    def save(self, *args, **kwargs):
+        if not self.receipt_number:
+            sr = self.transaction.sr_no if self.transaction_id else 0
+            yr = timezone.localdate().year
+            self.receipt_number = f'AMT-{yr}-{sr:05d}'
+        super().save(*args, **kwargs)
+
+    def __str__(self):
+        return f'Receipt {self.receipt_number}'

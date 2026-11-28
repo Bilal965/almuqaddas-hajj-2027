@@ -1,0 +1,46 @@
+{% extends 'base.html' %}
+{% load crm_filters %}
+{% block title %}Reverse Payment TXN #{{ txn.sr_no }} — {{ crm_company_name }}{% endblock %}
+{% block page_heading %}Reverse Payment Transaction #{{ txn.sr_no }}{% endblock %}
+
+{% block content %}
+<div class="row justify-content-center">
+  <div class="col-12 col-lg-6">
+    <div class="md3-card">
+      <div class="md3-card-header">
+        <h2 class="md3-card-title text-danger">
+          <span class="material-symbols-outlined">undo</span>
+          <span>Confirm Transaction Reversal</span>
+        </h2>
+      </div>
+      <div class="md3-card-body">
+        <div class="p-3 rounded-3 mb-3 border" style="background: #fef2f2; border-color: #fecaca;">
+          <div class="fw-bold mb-1">{{ txn.haji.display_name }} ({{ txn.haji.formatted_serial }})</div>
+          <div class="small">
+            <strong>TXN SR NO:</strong> #{{ txn.sr_no }} |
+            <strong>Amount:</strong> <span class="tabular-nums fw-bold">{{ txn.amount|inr }}</span> |
+            <strong>Mode:</strong> {{ txn.payment_mode }} |
+            <strong>Ref:</strong> {{ txn.reference_no|default:"—" }}
+          </div>
+        </div>
+        <p class="small text-muted">
+          Reversing preserves this financial record for audit compliance and automatically recalculates the Haji's pending balance.
+        </p>
+
+        <form method="post" novalidate>
+          {% csrf_token %}
+          <div class="mb-3">
+            <label for="{{ form.reversal_reason.id_for_label }}" class="md3-field-label">{{ form.reversal_reason.label }} *</label>
+            {{ form.reversal_reason }}
+            {% for err in form.reversal_reason.errors %}<div class="md3-error-text">{{ err }}</div>{% endfor %}
+          </div>
+          <div class="d-flex justify-content-end gap-2 mt-4">
+            <a href="{% url 'hajis:detail' txn.haji_id %}" class="md3-btn md3-btn-outlined">Cancel</a>
+            <button type="submit" class="md3-btn md3-btn-danger">Confirm Reversal</button>
+          </div>
+        </form>
+      </div>
+    </div>
+  </div>
+</div>
+{% endblock %}

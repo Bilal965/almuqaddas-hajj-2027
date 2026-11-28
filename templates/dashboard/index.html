@@ -1,0 +1,285 @@
+{% extends 'base.html' %}
+{% load crm_filters %}
+{% block title %}Dashboard — {{ crm_company_name }}{% endblock %}
+{% block page_heading %}Executive Dashboard{% endblock %}
+
+{% block content %}
+<!-- 8 Dashboard Summary Cards -->
+<div class="row g-3 mb-4">
+  <div class="col-6 col-md-4 col-xl-3">
+    <div class="stat-card">
+      <div>
+        <div class="stat-label">Total Registered Hajis</div>
+        <div class="stat-value tabular-nums">{{ total_registered_hajis }}</div>
+      </div>
+      <div class="stat-icon stat-icon-primary">
+        <span class="material-symbols-outlined">groups</span>
+      </div>
+    </div>
+  </div>
+  <div class="col-6 col-md-4 col-xl-3">
+    <div class="stat-card">
+      <div>
+        <div class="stat-label">Total Booking Amount</div>
+        <div class="stat-value tabular-nums">{{ total_booking_amount|inr }}</div>
+      </div>
+      <div class="stat-icon stat-icon-primary">
+        <span class="material-symbols-outlined">account_balance_wallet</span>
+      </div>
+    </div>
+  </div>
+  <div class="col-6 col-md-4 col-xl-3">
+    <div class="stat-card">
+      <div>
+        <div class="stat-label">Total Amount Received</div>
+        <div class="stat-value tabular-nums text-success">{{ total_received|inr }}</div>
+      </div>
+      <div class="stat-icon stat-icon-success">
+        <span class="material-symbols-outlined">payments</span>
+      </div>
+    </div>
+  </div>
+  <div class="col-6 col-md-4 col-xl-3">
+    <div class="stat-card">
+      <div>
+        <div class="stat-label">Total Pending Amount</div>
+        <div class="stat-value tabular-nums text-danger">{{ total_pending|inr }}</div>
+      </div>
+      <div class="stat-icon stat-icon-danger">
+        <span class="material-symbols-outlined">pending_actions</span>
+      </div>
+    </div>
+  </div>
+
+  <div class="col-6 col-md-4 col-xl-3">
+    <div class="stat-card">
+      <div>
+        <div class="stat-label">Fully Paid Hajis</div>
+        <div class="stat-value tabular-nums">{{ fully_paid_count }}</div>
+      </div>
+      <div class="stat-icon stat-icon-success">
+        <span class="material-symbols-outlined">verified</span>
+      </div>
+    </div>
+  </div>
+  <div class="col-6 col-md-4 col-xl-3">
+    <div class="stat-card">
+      <div>
+        <div class="stat-label">Partially Paid Hajis</div>
+        <div class="stat-value tabular-nums">{{ partially_paid_count }}</div>
+      </div>
+      <div class="stat-icon stat-icon-warning">
+        <span class="material-symbols-outlined">timelapse</span>
+      </div>
+    </div>
+  </div>
+  <div class="col-6 col-md-4 col-xl-3">
+    <div class="stat-card">
+      <div>
+        <div class="stat-label">Unpaid Hajis</div>
+        <div class="stat-value tabular-nums">{{ unpaid_count }}</div>
+      </div>
+      <div class="stat-icon stat-icon-danger">
+        <span class="material-symbols-outlined">error_outline</span>
+      </div>
+    </div>
+  </div>
+  <div class="col-6 col-md-4 col-xl-3">
+    <div class="stat-card">
+      <div>
+        <div class="stat-label">Total Packages Booked</div>
+        <div class="stat-value tabular-nums">{{ total_packages_booked }}</div>
+      </div>
+      <div class="stat-icon stat-icon-primary">
+        <span class="material-symbols-outlined">luggage</span>
+      </div>
+    </div>
+  </div>
+</div>
+
+<!-- Passport & Travel Alerts Panel -->
+<div class="md3-card mb-4">
+  <div class="md3-card-header py-2 px-3">
+    <h2 class="md3-card-title" style="font-size: 14.5px;">
+      <span class="material-symbols-outlined" style="font-size: 19px;">notifications_active</span>
+      <span>Passport Compliance &amp; Tentative Travel Alerts</span>
+    </h2>
+    <span class="small text-muted">Click any alert to view matching Hajis</span>
+  </div>
+  <div class="md3-card-body py-3">
+    <div class="d-flex flex-wrap gap-2">
+      {% if request.user.can_view_sensitive_identity %}
+      <a href="{% url 'hajis:list' %}?passport_status=EXPIRED" class="text-decoration-none md3-badge {% if alerts.expired_passports %}badge-unpaid{% else %}badge-neutral{% endif %} py-2 px-3">
+        <span class="material-symbols-outlined" style="font-size: 16px;">gpp_bad</span>
+        <span>Expired Passports: <strong class="tabular-nums">{{ alerts.expired_passports }}</strong></span>
+      </a>
+      <a href="{% url 'hajis:list' %}?passport_status=EXPIRING_3M" class="text-decoration-none md3-badge {% if alerts.expiring_3m %}badge-unpaid{% else %}badge-neutral{% endif %} py-2 px-3">
+        <span class="material-symbols-outlined" style="font-size: 16px;">schedule</span>
+        <span>Expiring &le; 3 Months: <strong class="tabular-nums">{{ alerts.expiring_3m }}</strong></span>
+      </a>
+      <a href="{% url 'hajis:list' %}?passport_status=EXPIRING_6M" class="text-decoration-none md3-badge {% if alerts.expiring_6m %}badge-partial{% else %}badge-neutral{% endif %} py-2 px-3">
+        <span class="material-symbols-outlined" style="font-size: 16px;">warning</span>
+        <span>Expiring &le; 6 Months: <strong class="tabular-nums">{{ alerts.expiring_6m }}</strong></span>
+      </a>
+      <a href="{% url 'hajis:list' %}?passport_status=MISSING" class="text-decoration-none md3-badge {% if alerts.missing_passport %}badge-partial{% else %}badge-neutral{% endif %} py-2 px-3">
+        <span class="material-symbols-outlined" style="font-size: 16px;">badge</span>
+        <span>Missing Passport Info: <strong class="tabular-nums">{{ alerts.missing_passport }}</strong></span>
+      </a>
+      {% endif %}
+      <a href="{% url 'hajis:list' %}?travel_alert=UPCOMING_DEPARTURE" class="text-decoration-none md3-badge {% if alerts.upcoming_departures %}badge-overpaid{% else %}badge-neutral{% endif %} py-2 px-3">
+        <span class="material-symbols-outlined" style="font-size: 16px;">flight_takeoff</span>
+        <span>Upcoming Tentative Departures: <strong class="tabular-nums">{{ alerts.upcoming_departures }}</strong></span>
+      </a>
+      <a href="{% url 'hajis:list' %}?travel_alert=UPCOMING_ARRIVAL" class="text-decoration-none md3-badge {% if alerts.upcoming_arrivals %}badge-overpaid{% else %}badge-neutral{% endif %} py-2 px-3">
+        <span class="material-symbols-outlined" style="font-size: 16px;">flight_land</span>
+        <span>Upcoming Tentative Arrivals: <strong class="tabular-nums">{{ alerts.upcoming_arrivals }}</strong></span>
+      </a>
+    </div>
+  </div>
+</div>
+
+<!-- Chart.js Analytics Row -->
+{{ chart_payload|json_script:"dashboard-chart-data" }}
+<div class="row g-3 mb-4">
+  <div class="col-12 col-lg-7">
+    <div class="md3-card h-100">
+      <div class="md3-card-header">
+        <h2 class="md3-card-title">
+          <span class="material-symbols-outlined">bar_chart</span>
+          <span>Monthly Collection Trend</span>
+        </h2>
+      </div>
+      <div class="md3-card-body">
+        <div style="height: 230px;">
+          <canvas id="monthlyCollectionChart"></canvas>
+        </div>
+      </div>
+    </div>
+  </div>
+  <div class="col-12 col-lg-5">
+    <div class="md3-card h-100">
+      <div class="md3-card-header">
+        <h2 class="md3-card-title">
+          <span class="material-symbols-outlined">donut_large</span>
+          <span>Booking Payment Status</span>
+        </h2>
+      </div>
+      <div class="md3-card-body">
+        <div style="height: 230px;">
+          <canvas id="paymentStatusChart"></canvas>
+        </div>
+      </div>
+    </div>
+  </div>
+</div>
+
+<!-- Search & Filter Section -->
+<div class="md3-card mb-3">
+  <div class="md3-card-body py-3">
+    <form id="hajiFilterForm" method="get" data-ajax-url="{% url 'hajis:search_ajax' %}" class="row g-2 align-items-end">
+      <input type="hidden" name="view" value="{{ view_mode }}">
+      <div class="col-12 col-md-4 col-lg-3">
+        <label for="hajiSearchInput" class="md3-field-label">Search Haji</label>
+        <input id="hajiSearchInput" type="text" name="q" value="{{ filters.q }}" class="md3-input" placeholder="Name, surname, passport, mobile...">
+      </div>
+      <div class="col-6 col-md-4 col-lg-2">
+        <label class="md3-field-label">Package</label>
+        <select name="package" class="md3-select">
+          <option value="">All Packages</option>
+          {% for p in packages %}
+          <option value="{{ p.pk }}" {% if filters.package == p.pk|stringformat:"s" %}selected{% endif %}>{{ p.name }}</option>
+          {% endfor %}
+        </select>
+      </div>
+      <div class="col-6 col-md-4 col-lg-2">
+        <label class="md3-field-label">Room Sharing</label>
+        <select name="room_sharing" class="md3-select">
+          <option value="">All Sharing</option>
+          {% for val, label in room_sharing_choices %}
+          <option value="{{ val }}" {% if filters.room_sharing == val %}selected{% endif %}>{{ label }}</option>
+          {% endfor %}
+        </select>
+      </div>
+      <div class="col-6 col-md-4 col-lg-2">
+        <label class="md3-field-label">Booking Date</label>
+        <input type="date" name="booking_date" value="{{ filters.booking_date }}" class="md3-input">
+      </div>
+      <div class="col-6 col-md-4 col-lg-2">
+        <label class="md3-field-label">Payment Status</label>
+        <select name="payment_status" class="md3-select">
+          <option value="">All Statuses</option>
+          {% for val, label in payment_status_choices %}
+          <option value="{{ val }}" {% if filters.payment_status == val %}selected{% endif %}>{{ label }}</option>
+          {% endfor %}
+        </select>
+      </div>
+      <div class="col-12 col-md-4 col-lg-1 d-grid">
+        <button type="submit" class="md3-btn md3-btn-primary">Apply</button>
+      </div>
+
+      <!-- Passport & Travel Filters Row -->
+      {% if request.user.can_view_sensitive_identity %}
+      <div class="col-6 col-md-3 col-lg-2">
+        <label class="md3-field-label">Passport Status</label>
+        <select name="passport_status" class="md3-select">
+          <option value="">All Passports</option>
+          <option value="EXPIRED" {% if filters.passport_status == 'EXPIRED' %}selected{% endif %}>Expired</option>
+          <option value="EXPIRING_3M" {% if filters.passport_status == 'EXPIRING_3M' %}selected{% endif %}>Expiring &le; 3M</option>
+          <option value="EXPIRING_6M" {% if filters.passport_status == 'EXPIRING_6M' %}selected{% endif %}>Expiring &le; 6M</option>
+          <option value="MISSING" {% if filters.passport_status == 'MISSING' %}selected{% endif %}>Missing Info</option>
+          <option value="VALID" {% if filters.passport_status == 'VALID' %}selected{% endif %}>Valid (&gt; 6M)</option>
+        </select>
+      </div>
+      {% endif %}
+      <div class="col-6 col-md-3 col-lg-2">
+        <label class="md3-field-label">Departure Place</label>
+        <input type="text" name="departure_place" value="{{ filters.departure_place }}" class="md3-input" placeholder="e.g. Mumbai">
+      </div>
+      <div class="col-6 col-md-3 col-lg-2">
+        <label class="md3-field-label">Arrival Place</label>
+        <input type="text" name="arrival_place" value="{{ filters.arrival_place }}" class="md3-input" placeholder="e.g. Jeddah">
+      </div>
+      <div class="col-6 col-md-3 col-lg-2">
+        <label class="md3-field-label">Tentative Departure</label>
+        <input type="date" name="tentative_departure_date" value="{{ filters.tentative_departure_date }}" class="md3-input">
+      </div>
+      <div class="col-6 col-md-3 col-lg-2">
+        <label class="md3-field-label">Tentative Arrival</label>
+        <input type="date" name="tentative_arrival_date" value="{{ filters.tentative_arrival_date }}" class="md3-input">
+      </div>
+      <div class="col-6 col-md-3 col-lg-2 d-flex align-items-end">
+        <a href="{% url 'dashboard' %}" class="md3-btn md3-btn-outlined w-100">Reset Filters</a>
+      </div>
+    </form>
+  </div>
+</div>
+
+<!-- View Switcher Header -->
+<div class="d-flex justify-content-between align-items-center flex-wrap gap-2 mb-3">
+  <div class="d-flex align-items-center gap-2">
+    <h2 class="h6 fw-bold mb-0">Haji Directory</h2>
+    <span id="hajiResultsCount" class="md3-badge badge-neutral tabular-nums">{{ page_obj.paginator.count }} record(s)</span>
+  </div>
+  <div class="d-flex align-items-center gap-2">
+    <a href="?{% for k,v in request.GET.items %}{% if k != 'view' and k != 'page' %}{{ k }}={{ v|urlencode }}&{% endif %}{% endfor %}view=cards"
+       class="md3-btn md3-btn-sm {% if view_mode == 'cards' %}md3-btn-tonal{% else %}md3-btn-outlined{% endif %}">
+      <span class="material-symbols-outlined" style="font-size: 16px;">grid_view</span>
+      <span>Cards</span>
+    </a>
+    <a href="?{% for k,v in request.GET.items %}{% if k != 'view' and k != 'page' %}{{ k }}={{ v|urlencode }}&{% endif %}{% endfor %}view=table"
+       class="md3-btn md3-btn-sm {% if view_mode == 'table' %}md3-btn-tonal{% else %}md3-btn-outlined{% endif %}">
+      <span class="material-symbols-outlined" style="font-size: 16px;">table_rows</span>
+      <span>Table</span>
+    </a>
+  </div>
+</div>
+
+<!-- Haji Results Container (Cards or Table) -->
+<div id="hajiResultsContainer">
+  {% if view_mode == 'table' %}
+    {% include 'components/haji_table_rows.html' %}
+  {% else %}
+    {% include 'components/haji_cards_grid.html' %}
+  {% endif %}
+</div>
+{% endblock %}

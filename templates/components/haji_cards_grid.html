@@ -1,0 +1,109 @@
+{% load crm_filters %}
+<div class="row g-3">
+  {% for haji in page_obj %}
+  {% with booking=haji.primary_booking pp=haji.passport_status_info %}
+  <div class="col-12 col-md-6 col-xl-4">
+    <article class="haji-card">
+      <div class="haji-card-top">
+        {% if haji.photo %}
+        <img src="{% url 'documents:haji_photo' haji.pk %}" alt="{{ haji.display_name }}" class="haji-avatar" loading="lazy">
+        {% else %}
+        <div class="haji-avatar-fallback" aria-hidden="true">{{ haji.initials }}</div>
+        {% endif %}
+
+        <div class="flex-grow-1 min-w-0">
+          <div class="d-flex align-items-center justify-content-between gap-2 mb-1">
+            <span class="badge bg-light text-secondary border tabular-nums" style="font-size: 11px;">{{ haji.formatted_serial }}</span>
+            {% if booking %}
+            <span class="md3-badge {{ booking.status_badge_class }}">{{ booking.get_payment_status_display }}</span>
+            {% else %}
+            <span class="md3-badge badge-neutral">No Booking</span>
+            {% endif %}
+          </div>
+          <a href="{% url 'hajis:detail' haji.pk %}" class="haji-name-link text-truncate">
+            {{ haji.display_name }}
+          </a>
+          <div class="text-muted small text-truncate">
+            Passport:
+            <span class="fw-medium tabular-nums">
+              {% if request.user.can_view_sensitive_identity %}
+                {{ haji.passport_number|default:"Not Provided" }}
+              {% else %}
+                {{ haji.masked_passport }}
+              {% endif %}
+            </span>
+          </div>
+          {% if request.user.can_view_sensitive_identity and pp.is_warning %}
+          <div class="mt-1">
+            <span class="md3-badge {{ pp.badge_class }}" style="font-size: 10.5px; padding: 2px 8px;">{{ pp.label }}</span>
+          </div>
+          {% endif %}
+        </div>
+      </div>
+
+      <div class="haji-card-body">
+        {% if booking %}
+        <div class="haji-kv-row">
+          <span class="haji-kv-label">Package</span>
+          <span class="haji-kv-val text-truncate" style="max-width: 62%;">{{ booking.package_name_snapshot }}</span>
+        </div>
+        <div class="haji-kv-row">
+          <span class="haji-kv-label">Package Amount</span>
+          <span class="haji-kv-val tabular-nums">{{ booking.agreement_amount|inr }}</span>
+        </div>
+        <div class="haji-kv-row">
+          <span class="haji-kv-label">Paid Amount</span>
+          <span class="haji-kv-val tabular-nums text-success">{{ booking.total_paid|inr }}</span>
+        </div>
+        <div class="haji-kv-row">
+          <span class="haji-kv-label">Pending Amount</span>
+          <span class="haji-kv-val tabular-nums {% if booking.pending_amount > 0 %}text-danger{% else %}text-success{% endif %}">
+            {{ booking.pending_amount|inr }}
+          </span>
+        </div>
+        {% else %}
+        <div class="text-muted small py-3 text-center">No active package booking linked.</div>
+        {% endif %}
+        {% if haji.departure_place or haji.tentative_departure_date %}
+        <div class="haji-kv-row pt-2 mt-1 border-top" style="font-size: 12px;">
+          <span class="haji-kv-label">Tentative Flight</span>
+          <span class="haji-kv-val text-truncate">
+            {{ haji.departure_place|default:"—" }} &rarr; {{ haji.arrival_place|default:"—" }}
+            {% if haji.tentative_departure_date %}({{ haji.tentative_departure_date|date:"d-M" }}){% endif %}
+          </span>
+        </div>
+        {% endif %}
+      </div>
+
+      <div class="haji-card-footer">
+        <span class="text-muted small tabular-nums">
+          <span class="material-symbols-outlined" style="font-size: 15px;">call</span>
+          {{ haji.contact_number }}
+        </span>
+        <div class="d-flex gap-2">
+          {% if request.user.can_manage_payments and booking %}
+          <a href="{% url 'payments:add' %}?haji={{ haji.pk }}" class="md3-btn md3-btn-sm md3-btn-tonal" title="Record Payment">
+            <span class="material-symbols-outlined" style="font-size: 16px;">payments</span>
+          </a>
+          {% endif %}
+          <a href="{% url 'hajis:detail' haji.pk %}" class="md3-btn md3-btn-sm md3-btn-primary">
+            <span>View Details</span>
+            <span class="material-symbols-outlined" style="font-size: 16px;">arrow_forward</span>
+          </a>
+        </div>
+      </div>
+    </article>
+  </div>
+  {% endwith %}
+  {% empty %}
+  <div class="col-12">
+    <div class="md3-card p-5 text-center text-muted">
+      <span class="material-symbols-outlined d-block mb-2" style="font-size: 40px;">person_search</span>
+      <div class="fw-semibold mb-1">No Haji records match the selected filters</div>
+      <div class="small">Try adjusting your search keywords or register a new Haji.</div>
+    </div>
+  </div>
+  {% endfor %}
+</div>
+
+{% include 'components/pagination.html' %}

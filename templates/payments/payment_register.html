@@ -1,0 +1,167 @@
+{% extends 'base.html' %}
+{% load crm_filters %}
+{% block title %}Payment Register — {{ crm_company_name }}{% endblock %}
+{% block page_heading %}Payment Register{% endblock %}
+
+{% block content %}
+<!-- Filters -->
+<div class="md3-card mb-3">
+  <div class="md3-card-body py-3">
+    <form method="get" class="row g-2 align-items-end">
+      <div class="col-12 col-md-4 col-lg-3">
+        <label class="md3-field-label">Search Transactions</label>
+        <input type="text" name="q" value="{{ filters.q }}" class="md3-input" placeholder="SR No, name, UTR/ref, package...">
+      </div>
+      <div class="col-6 col-md-4 col-lg-2">
+        <label class="md3-field-label">From Date</label>
+        <input type="date" name="date_from" value="{{ filters.date_from }}" class="md3-input">
+      </div>
+      <div class="col-6 col-md-4 col-lg-2">
+        <label class="md3-field-label">To Date</label>
+        <input type="date" name="date_to" value="{{ filters.date_to }}" class="md3-input">
+      </div>
+      <div class="col-6 col-md-4 col-lg-2">
+        <label class="md3-field-label">Haji</label>
+        <select name="haji" class="md3-select">
+          <option value="">All Hajis</option>
+          {% for h in hajis %}
+          <option value="{{ h.pk }}" {% if filters.haji == h.pk|stringformat:"s" %}selected{% endif %}>{{ h.display_name }}</option>
+          {% endfor %}
+        </select>
+      </div>
+      <div class="col-6 col-md-4 col-lg-3">
+        <label class="md3-field-label">Package</label>
+        <select name="package" class="md3-select">
+          <option value="">All Packages</option>
+          {% for p in packages %}
+          <option value="{{ p.pk }}" {% if filters.package == p.pk|stringformat:"s" %}selected{% endif %}>{{ p.name }}</option>
+          {% endfor %}
+        </select>
+      </div>
+      <div class="col-6 col-md-4 col-lg-2">
+        <label class="md3-field-label">Payment Mode</label>
+        <select name="payment_mode" class="md3-select">
+          <option value="">All Modes</option>
+          {% for val, label in mode_choices %}
+          <option value="{{ val }}" {% if filters.payment_mode == val %}selected{% endif %}>{{ label }}</option>
+          {% endfor %}
+        </select>
+      </div>
+      <div class="col-6 col-md-4 col-lg-2">
+        <label class="md3-field-label">Room Sharing</label>
+        <select name="room_sharing" class="md3-select">
+          <option value="">All Sharing</option>
+          {% for val, label in room_sharing_choices %}
+          <option value="{{ val }}" {% if filters.room_sharing == val %}selected{% endif %}>{{ label }}</option>
+          {% endfor %}
+        </select>
+      </div>
+      <div class="col-6 col-md-4 col-lg-2">
+        <label class="md3-field-label">Status</label>
+        <select name="status" class="md3-select">
+          <option value="">All</option>
+          {% for val, label in status_choices %}
+          <option value="{{ val }}" {% if filters.status == val %}selected{% endif %}>{{ label }}</option>
+          {% endfor %}
+        </select>
+      </div>
+      <div class="col-12 col-lg-6 d-flex flex-wrap gap-2 justify-content-lg-end">
+        <button type="submit" class="md3-btn md3-btn-primary">Apply Filters</button>
+        <a href="{% url 'payments:register' %}" class="md3-btn md3-btn-outlined">Reset</a>
+        {% if request.user.can_view_reports %}
+        <a href="{% url 'reports:payment_register_excel' %}?{{ request.GET.urlencode }}" class="md3-btn md3-btn-tonal">
+          <span class="material-symbols-outlined" style="font-size: 17px;">table_view</span>
+          <span>Excel</span>
+        </a>
+        <a href="{% url 'reports:payment_register_pdf' %}?{{ request.GET.urlencode }}" class="md3-btn md3-btn-outlined">
+          <span class="material-symbols-outlined" style="font-size: 17px;">picture_as_pdf</span>
+          <span>PDF</span>
+        </a>
+        {% endif %}
+        <a href="{% url 'payments:register_print' %}?{{ request.GET.urlencode }}" target="_blank" class="md3-btn md3-btn-outlined">
+          <span class="material-symbols-outlined" style="font-size: 17px;">print</span>
+          <span>Print</span>
+        </a>
+      </div>
+    </form>
+  </div>
+</div>
+
+<!-- Collection Summary Banner -->
+<div class="md3-card mb-3">
+  <div class="md3-card-body py-3 d-flex justify-content-between align-items-center flex-wrap gap-2">
+    <div>
+      <span class="text-muted small">Active Transactions Matching Filters:</span>
+      <strong class="ms-1 tabular-nums">{{ total_count }} record(s)</strong>
+    </div>
+    <div class="d-flex align-items-center gap-2">
+      <span class="text-muted small">Total Active Collection:</span>
+      <span class="fs-5 fw-bold text-success tabular-nums">{{ total_collection|inr }}</span>
+    </div>
+  </div>
+</div>
+
+<!-- Payment Register Table (Exact Excel Columns) -->
+<div class="md3-card overflow-hidden">
+  <div class="table-responsive">
+    <table class="md3-table">
+      <thead>
+        <tr>
+          <th>SR NO</th>
+          <th>NAME</th>
+          <th>SURNAME</th>
+          <th>PAYMENT</th>
+          <th>DATE OF TRANSACTION</th>
+          <th>REFERENCE NO</th>
+          <th class="text-end">AMOUNT</th>
+          <th>PACKAGE</th>
+          <th>SHARING</th>
+          <th class="text-end">RATE</th>
+          <th>STATUS</th>
+          <th class="text-end">ACTIONS</th>
+        </tr>
+      </thead>
+      <tbody>
+        {% for txn in page_obj %}
+        <tr class="{% if txn.is_reversed %}row-reversed{% endif %}">
+          <td class="tabular-nums fw-bold">{{ txn.sr_no }}</td>
+          <td>
+            <a href="{% url 'hajis:detail' txn.haji_id %}" class="fw-semibold text-decoration-none" style="color: var(--md-sys-color-primary);">
+              {{ txn.haji.full_name }}
+            </a>
+          </td>
+          <td class="fw-medium">{{ txn.haji.surname }}</td>
+          <td>{{ txn.payment_mode }}</td>
+          <td class="tabular-nums">{{ txn.transaction_date|date:"d-M-Y" }}</td>
+          <td class="tabular-nums">{{ txn.reference_no|default:"—" }}</td>
+          <td class="text-end tabular-nums fw-bold">{{ txn.amount|inr }}</td>
+          <td>{{ txn.booking.package_name_snapshot }}</td>
+          <td>{{ txn.booking.room_sharing }}</td>
+          <td class="text-end tabular-nums">{{ txn.booking.package_rate_snapshot|inr }}</td>
+          <td>
+            {% if txn.is_reversed %}
+            <span class="md3-badge badge-unpaid" title="{{ txn.reversal_reason }}">Reversed</span>
+            {% else %}
+            <span class="md3-badge badge-paid">Completed</span>
+            {% endif %}
+          </td>
+          <td class="text-end">
+            <div class="d-inline-flex gap-1">
+              <a href="{% url 'payments:receipt' txn.pk %}" class="md3-btn md3-btn-sm md3-btn-outlined">Receipt</a>
+              {% if request.user.can_manage_payments and not txn.is_reversed %}
+              <a href="{% url 'payments:edit' txn.pk %}" class="md3-btn md3-btn-sm md3-btn-outlined">Edit</a>
+              <a href="{% url 'payments:reverse' txn.pk %}" class="md3-btn md3-btn-sm md3-btn-danger-outlined">Reverse</a>
+              {% endif %}
+            </div>
+          </td>
+        </tr>
+        {% empty %}
+        <tr><td colspan="12" class="text-center py-4 text-muted">No payment transactions found.</td></tr>
+        {% endfor %}
+      </tbody>
+    </table>
+  </div>
+</div>
+
+{% include 'components/pagination.html' %}
+{% endblock %}

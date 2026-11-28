@@ -1,0 +1,46 @@
+{% extends 'base.html' %}
+{% block title %}{{ page_title }} — {{ crm_company_name }}{% endblock %}
+{% block page_heading %}{{ page_title }}{% endblock %}
+
+{% block content %}
+<div class="row justify-content-center">
+  <div class="col-12 col-lg-8">
+    <div class="md3-card">
+      <div class="md3-card-header">
+        <h2 class="md3-card-title">
+          <span class="material-symbols-outlined">manage_accounts</span>
+          <span>{{ page_title }}</span>
+        </h2>
+        <a href="{% url 'accounts:user_list' %}" class="md3-btn md3-btn-sm md3-btn-outlined">Back to Users</a>
+      </div>
+      <div class="md3-card-body">
+        <form method="post" novalidate>
+          {% csrf_token %}
+          <div class="row g-3">
+            {% for field in form %}
+            <div class="col-12 {% if field.name != 'is_active' %}col-md-6{% endif %}">
+              {% if field.name == 'is_active' %}
+              <label class="d-flex align-items-center gap-2 mt-2" style="cursor: pointer;">
+                {{ field }}
+                <span class="fw-semibold">{{ field.label }}</span>
+              </label>
+              {% else %}
+              <label for="{{ field.id_for_label }}" class="md3-field-label">{{ field.label }}</label>
+              {{ field }}
+              {% endif %}
+              {% if field.help_text %}<div class="md3-help-text">{{ field.help_text }}</div>{% endif %}
+              {% for err in field.errors %}<div class="md3-error-text">{{ err }}</div>{% endfor %}
+            </div>
+            {% endfor %}
+          </div>
+
+          <div class="d-flex justify-content-end gap-2 mt-4 pt-3 border-top">
+            <a href="{% url 'accounts:user_list' %}" class="md3-btn md3-btn-outlined">Cancel</a>
+            <button type="submit" class="md3-btn md3-btn-primary">Save User</button>
+          </div>
+        </form>
+      </div>
+    </div>
+  </div>
+</div>
+{% endblock %}

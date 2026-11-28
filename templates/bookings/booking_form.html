@@ -1,0 +1,37 @@
+{% extends 'base.html' %}
+{% block title %}{{ page_title }} — {{ crm_company_name }}{% endblock %}
+{% block page_heading %}{{ page_title }}{% endblock %}
+
+{% block content %}
+<div class="row justify-content-center">
+  <div class="col-12 col-lg-8">
+    <div class="md3-card">
+      <div class="md3-card-header">
+        <h2 class="md3-card-title">
+          <span class="material-symbols-outlined">luggage</span>
+          <span>{{ page_title }}</span>
+        </h2>
+        <a href="{% url 'hajis:detail' haji.pk %}" class="md3-btn md3-btn-sm md3-btn-outlined">Back to Profile</a>
+      </div>
+      <div class="md3-card-body">
+        <form method="post" novalidate>
+          {% csrf_token %}
+          <div class="row g-3">
+            {% for field in form %}
+            <div class="col-12 {% if field.name != 'booking_remarks' %}col-md-6{% endif %}">
+              <label for="{{ field.id_for_label }}" class="md3-field-label">{{ field.label }}</label>
+              {{ field }}
+              {% for err in field.errors %}<div class="md3-error-text">{{ err }}</div>{% endfor %}
+            </div>
+            {% endfor %}
+          </div>
+          <div class="d-flex justify-content-end gap-2 mt-4 pt-3 border-top">
+            <a href="{% url 'hajis:detail' haji.pk %}" class="md3-btn md3-btn-outlined">Cancel</a>
+            <button type="submit" class="md3-btn md3-btn-primary">Save Booking</button>
+          </div>
+        </form>
+      </div>
+    </div>
+  </div>
+</div>
+{% endblock %}

@@ -1,0 +1,77 @@
+{% extends 'base.html' %}
+{% block title %}System Settings — {{ crm_company_name }}{% endblock %}
+{% block page_heading %}System Settings &amp; Database Backup{% endblock %}
+
+{% block content %}
+<div class="row g-4">
+  <div class="col-12 col-lg-8">
+    <div class="md3-card">
+      <div class="md3-card-header">
+        <h2 class="md3-card-title">
+          <span class="material-symbols-outlined">business</span>
+          <span>Company &amp; Receipt Branding</span>
+        </h2>
+      </div>
+      <div class="md3-card-body">
+        <form method="post">
+          {% csrf_token %}
+          <div class="row g-3">
+            {% for field in form %}
+            <div class="col-12 {% if field.name in 'contact_phone,contact_email,gst_or_reg_no' %}col-md-6{% endif %}">
+              <label for="{{ field.id_for_label }}" class="md3-field-label">{{ field.label }}</label>
+              {{ field }}
+              {% for err in field.errors %}<div class="md3-error-text">{{ err }}</div>{% endfor %}
+            </div>
+            {% endfor %}
+          </div>
+          <div class="d-flex justify-content-end mt-4">
+            <button type="submit" class="md3-btn md3-btn-primary">Save Settings</button>
+          </div>
+        </form>
+      </div>
+    </div>
+  </div>
+
+  <div class="col-12 col-lg-4">
+    <div class="md3-card mb-3">
+      <div class="md3-card-header">
+        <h2 class="md3-card-title">
+          <span class="material-symbols-outlined">backup</span>
+          <span>Database Backups</span>
+        </h2>
+      </div>
+      <div class="md3-card-body">
+        <p class="small text-muted mb-3">
+          Download a consistent database backup for archival or migration. All backup exports are recorded in Audit Logs.
+        </p>
+        <div class="d-grid gap-2">
+          <a href="{% url 'accounts:backup_download' %}?type=json" class="md3-btn md3-btn-tonal">
+            <span class="material-symbols-outlined" style="font-size: 18px;">download</span>
+            <span>Download Portable JSON Backup</span>
+          </a>
+          {% if is_sqlite %}
+          <a href="{% url 'accounts:backup_download' %}?type=sqlite" class="md3-btn md3-btn-outlined">
+            <span class="material-symbols-outlined" style="font-size: 18px;">database</span>
+            <span>Download SQLite Snapshot (.sqlite3)</span>
+          </a>
+          {% endif %}
+        </div>
+        <div class="small text-muted mt-3 pt-2 border-top">
+          Active Engine: <code>{{ db_engine }}</code>
+        </div>
+      </div>
+    </div>
+
+    <div class="md3-card">
+      <div class="md3-card-body">
+        <h3 class="h6 fw-bold mb-2">Account Security</h3>
+        <p class="small text-muted mb-3">Update your own Super Admin password regularly.</p>
+        <a href="{% url 'accounts:password_change' %}" class="md3-btn md3-btn-outlined w-100">
+          <span class="material-symbols-outlined" style="font-size: 18px;">key</span>
+          <span>Change My Password</span>
+        </a>
+      </div>
+    </div>
+  </div>
+</div>
+{% endblock %}

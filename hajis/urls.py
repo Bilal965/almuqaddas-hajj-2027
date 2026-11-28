@@ -1,0 +1,18 @@
+from django.urls import path
+from hajis import views
+
+app_name = 'hajis'
+
+urlpatterns = [
+    path('', views.haji_list_view, name='list'),
+    path('search-ajax/', views.haji_search_ajax, name='search_ajax'),
+    path('export/excel/', views.haji_export_excel_view, name='export_excel'),
+    path('export/pdf/', views.haji_export_pdf_view, name='export_pdf'),
+    path('new/', views.haji_create_view, name='create'),
+    path('<int:pk>/', views.haji_detail_view, name='detail'),
+    path('<int:pk>/edit/', views.haji_edit_view, name='edit'),
+    path('<int:pk>/travel-update/', views.haji_travel_update_view, name='travel_update'),
+    path('<int:pk>/print/', views.haji_print_view, name='print'),
+    path('<int:pk>/pdf/', views.haji_profile_pdf_view, name='profile_pdf'),
+    path('<int:pk>/delete/', views.haji_soft_delete_view, name='delete'),
+]
