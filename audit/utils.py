@@ -8,9 +8,24 @@ from audit.models import AuditLog
 logger = logging.getLogger('crm')
 
 
-def _serialize_value(val):
-    if val is None:
+SENSITIVE_AUDIT_FIELDS = {
+    'aadhaar_number',
+    'aadhaar_encrypted',
+    'aadhaar_hash',
+    'pan_number',
+    'pan_hash',
+    'passport_number',
+    'passport_hash',
+    'normalized_passport',
+}
+
+
+def _serialize_value(val, field_name=None):
+    if val is None or val == '':
         return None
+    if field_name in SENSITIVE_AUDIT_FIELDS:
+        s = str(val)
+        return ('X' * max(0, len(s) - 4)) + s[-4:] if len(s) > 4 else '****'
     if isinstance(val, Decimal):
         return str(val)
     if isinstance(val, (date, datetime)):
@@ -19,11 +34,11 @@ def _serialize_value(val):
 
 
 def compute_model_diff(instance, old_data, fields):
-    """Compare old dictionary values against updated model instance fields."""
+    """Compare old dictionary values against updated model instance fields (redacting sensitive IDs)."""
     changes = {}
     for field in fields:
-        old_val = _serialize_value(old_data.get(field))
-        new_val = _serialize_value(getattr(instance, field, None))
+        old_val = _serialize_value(old_data.get(field), field_name=field)
+        new_val = _serialize_value(getattr(instance, field, None), field_name=field)
         if old_val != new_val:
             changes[field] = {'old': old_val, 'new': new_val}
     return changes

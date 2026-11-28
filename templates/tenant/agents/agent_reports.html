@@ -1,0 +1,158 @@
+{% extends 'base.html' %}
+{% load crm_filters %}
+{% block title %}Agent Reports — {{ crm_company_name }}{% endblock %}
+{% block page_heading %}Agent Performance &amp; Reports{% endblock %}
+
+{% block content %}
+<div class="md3-card mb-3">
+  <div class="md3-card-body py-3">
+    <form method="get" class="row g-2 align-items-end">
+      <div class="col-6 col-md-2">
+        <label class="md3-field-label">From Date</label>
+        <input type="date" name="date_from" value="{{ filters.date_from }}" class="md3-input">
+      </div>
+      <div class="col-6 col-md-2">
+        <label class="md3-field-label">To Date</label>
+        <input type="date" name="date_to" value="{{ filters.date_to }}" class="md3-input">
+      </div>
+      <div class="col-12 col-md-3">
+        <label class="md3-field-label">Filter Agent</label>
+        <select name="agent" class="md3-select">
+          <option value="">All Agents</option>
+          {% for ag in all_agents %}
+          <option value="{{ ag.pk }}" {% if filters.agent == ag.pk|stringformat:"s" %}selected{% endif %}>
+            {{ ag.name }} ({{ ag.agent_id }})
+          </option>
+          {% endfor %}
+        </select>
+      </div>
+      <div class="col-12 col-md-5 d-flex flex-wrap gap-2 justify-content-md-end">
+        <button type="submit" class="md3-btn md3-btn-primary">Apply Filter</button>
+        <a href="{% url 'agents:reports' %}" class="md3-btn md3-btn-outlined">Reset</a>
+        <a href="{% url 'agents:reports' %}?date_from={{ filters.date_from|urlencode }}&date_to={{ filters.date_to|urlencode }}&agent={{ filters.agent|urlencode }}&export=excel" class="md3-btn md3-btn-tonal">
+          <span class="material-symbols-outlined" style="font-size: 18px;">table_view</span>
+          <span>Excel</span>
+        </a>
+        <a href="{% url 'agents:reports' %}?date_from={{ filters.date_from|urlencode }}&date_to={{ filters.date_to|urlencode }}&agent={{ filters.agent|urlencode }}&export=pdf" class="md3-btn md3-btn-tonal">
+          <span class="material-symbols-outlined" style="font-size: 18px;">picture_as_pdf</span>
+          <span>PDF</span>
+        </a>
+      </div>
+    </form>
+  </div>
+</div>
+
+<!-- Summary KPI Row -->
+<div class="row g-3 mb-4">
+  <div class="col-6 col-lg-2">
+    <div class="md3-card md3-kpi-card">
+      <div class="md3-kpi-label">Active Agents</div>
+      <div class="md3-kpi-value text-success tabular-nums">{{ total_active_agents }}</div>
+    </div>
+  </div>
+  <div class="col-6 col-lg-2">
+    <div class="md3-card md3-kpi-card">
+      <div class="md3-kpi-label">Inactive Agents</div>
+      <div class="md3-kpi-value text-muted tabular-nums">{{ total_inactive_agents }}</div>
+    </div>
+  </div>
+  <div class="col-6 col-lg-2">
+    <div class="md3-card md3-kpi-card">
+      <div class="md3-kpi-label">Agent Hajis</div>
+      <div class="md3-kpi-value tabular-nums">{{ grand_hajis }}</div>
+    </div>
+  </div>
+  <div class="col-6 col-lg-2">
+    <div class="md3-card md3-kpi-card">
+      <div class="md3-kpi-label">Total Agreed</div>
+      <div class="md3-kpi-value tabular-nums">{{ grand_booking|inr }}</div>
+    </div>
+  </div>
+  <div class="col-6 col-lg-2">
+    <div class="md3-card md3-kpi-card">
+      <div class="md3-kpi-label">Collected</div>
+      <div class="md3-kpi-value text-success tabular-nums">{{ grand_collected|inr }}</div>
+    </div>
+  </div>
+  <div class="col-6 col-lg-2">
+    <div class="md3-card md3-kpi-card">
+      <div class="md3-kpi-label">Pending</div>
+      <div class="md3-kpi-value text-danger tabular-nums">{{ grand_pending|inr }}</div>
+    </div>
+  </div>
+</div>
+
+<div class="md3-card">
+  <div class="md3-card-header">
+    <h2 class="md3-card-title">
+      <span class="material-symbols-outlined">leaderboard</span>
+      <span>Agent-Wise Booking &amp; Collection Breakdown</span>
+    </h2>
+  </div>
+  <div class="md3-table-wrap">
+    <table class="md3-table">
+      <thead>
+        <tr>
+          <th>Agent ID</th>
+          <th>Agent Name</th>
+          <th>Contact Number</th>
+          <th>Status</th>
+          <th class="text-end">Total Hajis</th>
+          <th class="text-end">Bookings</th>
+          <th class="text-end">Booking Amount</th>
+          <th class="text-end">Collected</th>
+          <th class="text-end">Pending</th>
+        </tr>
+      </thead>
+      <tbody>
+        {% for row in agent_rows %}
+        <tr>
+          <td class="fw-semibold tabular-nums">
+            <a href="{% url 'agents:detail' row.pk %}" class="text-decoration-none">{{ row.agent_id }}</a>
+          </td>
+          <td>
+            <a href="{% url 'agents:detail' row.pk %}" class="fw-semibold text-dark text-decoration-none">{{ row.name }}</a>
+            {% if row.agency_name %}
+            <div class="text-muted small">{{ row.agency_name }}</div>
+            {% endif %}
+          </td>
+          <td class="tabular-nums">{{ row.contact_number }}</td>
+          <td>
+            {% if row.is_active %}
+            <span class="md3-badge badge-paid">Active</span>
+            {% else %}
+            <span class="md3-badge badge-neutral">Inactive</span>
+            {% endif %}
+          </td>
+          <td class="text-end tabular-nums">
+            <a href="{% url 'hajis:list' %}?agent={{ row.pk }}" class="md3-badge badge-overpaid text-decoration-none" title="Filter Hajis by {{ row.name }}">
+              {{ row.haji_count }}
+            </a>
+          </td>
+          <td class="text-end tabular-nums">{{ row.booking_count }}</td>
+          <td class="text-end tabular-nums">{{ row.booking_amount|inr }}</td>
+          <td class="text-end tabular-nums text-success">{{ row.collected_amount|inr }}</td>
+          <td class="text-end tabular-nums text-danger">{{ row.pending_amount|inr }}</td>
+        </tr>
+        {% empty %}
+        <tr>
+          <td colspan="9" class="text-center text-muted py-5">No agent performance records match the selected period.</td>
+        </tr>
+        {% endfor %}
+      </tbody>
+      {% if agent_rows %}
+      <tfoot>
+        <tr class="fw-bold table-light">
+          <td colspan="4">TOTAL</td>
+          <td class="text-end tabular-nums">{{ grand_hajis }}</td>
+          <td class="text-end">—</td>
+          <td class="text-end tabular-nums">{{ grand_booking|inr }}</td>
+          <td class="text-end tabular-nums text-success">{{ grand_collected|inr }}</td>
+          <td class="text-end tabular-nums text-danger">{{ grand_pending|inr }}</td>
+        </tr>
+      </tfoot>
+      {% endif %}
+    </table>
+  </div>
+</div>
+{% endblock %}

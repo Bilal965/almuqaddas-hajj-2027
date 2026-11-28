@@ -1,0 +1,57 @@
+{% extends 'platform/base.html' %}
+{% block title %}Provision New Company{% endblock %}
+{% block page_heading %}Provision New Travel Agency (Isolated Tenant Database){% endblock %}
+
+{% block content %}
+<div class="row justify-content-center">
+  <div class="col-12 col-xl-10">
+    <div class="md3-card">
+      <div class="md3-card-header">
+        <h2 class="md3-card-title"><span class="material-symbols-outlined">add_business</span><span>New Company &amp; Database Provisioning</span></h2>
+        <a href="{% url 'platform_admin:companies' %}" class="md3-btn md3-btn-sm md3-btn-outlined">Back</a>
+      </div>
+      <div class="md3-card-body">
+        <form method="post" enctype="multipart/form-data" novalidate>
+          {% csrf_token %}
+          {% if form.non_field_errors %}<div class="alert alert-danger rounded-3">{{ form.non_field_errors }}</div>{% endif %}
+
+          <h3 class="h6 fw-bold mb-3 text-primary">1. Agency Profile &amp; Domain</h3>
+          <div class="row g-3 mb-4">
+            <div class="col-12 col-md-4"><label class="md3-field-label">Company Name *</label>{{ form.name }}{% for e in form.name.errors %}<div class="md3-error-text">{{ e }}</div>{% endfor %}</div>
+            <div class="col-12 col-md-4"><label class="md3-field-label">Short Name</label>{{ form.short_name }}</div>
+            <div class="col-12 col-md-4"><label class="md3-field-label">Tenant Slug (DB suffix) *</label>{{ form.slug }}{% for e in form.slug.errors %}<div class="md3-error-text">{{ e }}</div>{% endfor %}</div>
+            <div class="col-12 col-md-4"><label class="md3-field-label">Subdomain *</label>{{ form.subdomain }}{% for e in form.subdomain.errors %}<div class="md3-error-text">{{ e }}</div>{% endfor %}</div>
+            <div class="col-12 col-md-4"><label class="md3-field-label">Custom Domain (Optional)</label>{{ form.custom_domain }}</div>
+            <div class="col-12 col-md-4"><label class="md3-field-label">Official Email *</label>{{ form.official_email }}{% for e in form.official_email.errors %}<div class="md3-error-text">{{ e }}</div>{% endfor %}</div>
+            <div class="col-12 col-md-4"><label class="md3-field-label">Phone</label>{{ form.phone }}</div>
+            <div class="col-12 col-md-4"><label class="md3-field-label">Website</label>{{ form.website }}</div>
+            <div class="col-12 col-md-4"><label class="md3-field-label">Country</label>{{ form.country }}</div>
+          </div>
+
+          <h3 class="h6 fw-bold mb-3 text-primary">2. Subscription &amp; Branding</h3>
+          <div class="row g-3 mb-4">
+            <div class="col-12 col-md-4"><label class="md3-field-label">Subscription Plan</label>{{ form.plan }}</div>
+            <div class="col-12 col-md-4"><label class="md3-field-label">Initial Status</label>{{ form.subscription_status }}</div>
+            <div class="col-6 col-md-2"><label class="md3-field-label">Primary Color</label>{{ form.primary_color }}</div>
+            <div class="col-6 col-md-2"><label class="md3-field-label">Secondary Color</label>{{ form.secondary_color }}</div>
+            <div class="col-12 col-md-6"><label class="md3-field-label">Company Logo</label>{{ form.logo }}</div>
+          </div>
+
+          <h3 class="h6 fw-bold mb-3 text-primary">3. Initial Company Administrator (Tenant DB)</h3>
+          <div class="row g-3 mb-4">
+            <div class="col-12 col-md-3"><label class="md3-field-label">Admin Username *</label>{{ form.admin_username }}{% for e in form.admin_username.errors %}<div class="md3-error-text">{{ e }}</div>{% endfor %}</div>
+            <div class="col-12 col-md-3"><label class="md3-field-label">Admin Full Name</label>{{ form.admin_full_name }}</div>
+            <div class="col-12 col-md-3"><label class="md3-field-label">Admin Email</label>{{ form.admin_email }}</div>
+            <div class="col-12 col-md-3"><label class="md3-field-label">Initial Password *</label>{{ form.admin_password }}{% for e in form.admin_password.errors %}<div class="md3-error-text">{{ e }}</div>{% endfor %}</div>
+          </div>
+
+          <div class="d-flex justify-content-end gap-2 pt-3 border-top">
+            <a href="{% url 'platform_admin:companies' %}" class="md3-btn md3-btn-outlined">Cancel</a>
+            <button type="submit" class="md3-btn md3-btn-primary">Create Database &amp; Provision Tenant</button>
+          </div>
+        </form>
+      </div>
+    </div>
+  </div>
+</div>
+{% endblock %}

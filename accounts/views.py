@@ -1,17 +1,17 @@
-"""Views for authentication, password management, user RBAC administration, and settings."""
+"""Views for tenant authentication, user management, branding assets, and Company Admin Panel."""
 import io
+import mimetypes
 import os
-import sqlite3
-import tempfile
 from datetime import timedelta
 from django.conf import settings
 from django.contrib import messages
 from django.contrib.auth import authenticate, get_user_model, login, logout, update_session_auth_hash
 from django.contrib.auth.decorators import login_required
 from django.core.cache import cache
+from django.core.exceptions import ValidationError
 from django.core.management import call_command
 from django.db.models import Q
-from django.http import FileResponse, HttpResponse
+from django.http import FileResponse, Http404, HttpResponse
 from django.shortcuts import get_object_or_404, redirect, render
 from django.utils import timezone
 from django.utils.http import url_has_allowed_host_and_scheme
@@ -27,7 +27,11 @@ from accounts.forms import (
 from accounts.models import CompanySettings
 from accounts.permissions import permission_check
 from audit.middleware import get_client_ip
+from audit.models import AuditLog
 from audit.utils import compute_model_diff, log_audit_event
+from tenant_core.branding import invalidate_tenant_branding_cache
+from tenant_core.permissions import enforce_user_quota
+from tenant_core.state import get_current_tenant, get_current_tenant_db, get_current_tenant_slug
 
 CustomUser = get_user_model()
 
@@ -36,6 +40,25 @@ def _find_user_by_identifier(identifier):
     return CustomUser.objects.filter(
         Q(username__iexact=identifier) | Q(email__iexact=identifier)
     ).first()
+
+
+def brand_asset_view(request, kind):
+    """Serve the active tenant's uploaded logo/favicon/receipt logo safely without mixing tenants."""
+    company_cfg = CompanySettings.get_solo()
+    field_map = {
+        'logo': company_cfg.logo,
+        'favicon': company_cfg.favicon or company_cfg.logo,
+        'login_logo': company_cfg.login_logo or company_cfg.logo,
+        'invoice_logo': company_cfg.invoice_logo or company_cfg.logo,
+        'receipt_logo': company_cfg.receipt_logo or company_cfg.logo,
+    }
+    file_field = field_map.get(kind)
+    if not file_field or not os.path.exists(file_field.path):
+        raise Http404('Brand asset not configured.')
+    mime, _ = mimetypes.guess_type(file_field.path)
+    resp = FileResponse(open(file_field.path, 'rb'), content_type=mime or 'image/png')
+    resp['X-Content-Type-Options'] = 'nosniff'
+    return resp
 
 
 def login_view(request):
@@ -48,7 +71,8 @@ def login_view(request):
         password = form.cleaned_data['password']
         remember_me = form.cleaned_data['remember_me']
         ip = get_client_ip(request) or 'unknown'
-        ip_cache_key = f'login_fail_ip_{ip}'
+        tenant_slug = get_current_tenant_slug() or 'default'
+        ip_cache_key = f'login_fail_ip_{tenant_slug}_{ip}'
         ip_fails = cache.get(ip_cache_key, 0)
 
         max_attempts = getattr(settings, 'LOGIN_MAX_ATTEMPTS', 5)
@@ -87,10 +111,11 @@ def login_view(request):
             cache.delete(ip_cache_key)
 
             login(request, user)
+            request.session['_tenant_slug'] = tenant_slug
             if remember_me:
-                request.session.set_expiry(14 * 24 * 60 * 60)  # 14 days
+                request.session.set_expiry(14 * 24 * 60 * 60)
             else:
-                request.session.set_expiry(0)  # Expire on browser close
+                request.session.set_expiry(0)
 
             log_audit_event(
                 action='LOGIN_SUCCESS',
@@ -98,7 +123,7 @@ def login_view(request):
                 object_id=user.pk,
                 object_repr=user.username,
                 user=user,
-                notes=f'Logged in (remember_me={remember_me}).',
+                notes=f'Logged in to tenant "{tenant_slug}" (remember_me={remember_me}).',
                 request=request,
             )
 
@@ -107,7 +132,6 @@ def login_view(request):
                 return redirect(next_url)
             return redirect('dashboard')
 
-        # Failed login handling
         cache.set(ip_cache_key, ip_fails + 1, lockout_minutes * 60)
         if candidate:
             candidate.failed_login_attempts += 1
@@ -187,7 +211,7 @@ def password_change_view(request):
     return render(request, 'accounts/password_change.html', {'form': form, 'active_nav': 'settings'})
 
 
-@permission_check(lambda u: u.can_manage_users, 'Only Super Admin can manage CRM users.')
+@permission_check(lambda u: u.can_manage_users, 'Only Company Admin can manage users.')
 def user_list_view(request):
     q = request.GET.get('q', '').strip()
     role_filter = request.GET.get('role', '').strip()
@@ -202,11 +226,15 @@ def user_list_view(request):
         )
     if role_filter:
         users = users.filter(role=role_filter)
+    login_history = AuditLog.objects.filter(
+        action__in=['LOGIN_SUCCESS', 'LOGIN_FAILED', 'LOGIN_LOCKED']
+    ).order_by('-timestamp')[:15]
     return render(
         request,
         'accounts/user_list.html',
         {
             'users': users,
+            'login_history': login_history,
             'q': q,
             'role_filter': role_filter,
             'role_choices': CustomUser.ROLE_CHOICES,
@@ -215,10 +243,19 @@ def user_list_view(request):
     )
 
 
-@permission_check(lambda u: u.can_manage_users, 'Only Super Admin can create CRM users.')
+@permission_check(lambda u: u.can_manage_users, 'Only Company Admin can create users.')
 def user_create_view(request):
     form = UserCreateForm(request.POST or None)
     if request.method == 'POST' and form.is_valid():
+        try:
+            enforce_user_quota(get_current_tenant())
+        except ValidationError as exc:
+            form.add_error(None, exc.message if hasattr(exc, 'message') else str(exc))
+            return render(
+                request,
+                'accounts/user_form.html',
+                {'form': form, 'page_title': 'Create New User', 'active_nav': 'users'},
+            )
         user_obj = form.save()
         log_audit_event(
             action='CREATE',
@@ -237,7 +274,7 @@ def user_create_view(request):
     )
 
 
-@permission_check(lambda u: u.can_manage_users, 'Only Super Admin can edit CRM users.')
+@permission_check(lambda u: u.can_manage_users, 'Only Company Admin can edit users.')
 def user_edit_view(request, pk):
     target_user = get_object_or_404(CustomUser, pk=pk)
     old_data = {
@@ -253,7 +290,7 @@ def user_edit_view(request, pk):
     form = UserEditForm(request.POST or None, instance=target_user)
     if request.method == 'POST' and form.is_valid():
         if target_user.pk == request.user.pk and not form.cleaned_data.get('is_active'):
-            messages.error(request, 'You cannot deactivate your own active Super Admin account.')
+            messages.error(request, 'You cannot deactivate your own active Company Admin account.')
         else:
             updated = form.save()
             changes = compute_model_diff(
@@ -262,7 +299,7 @@ def user_edit_view(request, pk):
                 ['username', 'email', 'first_name', 'last_name', 'role', 'phone', 'branch', 'is_active'],
             )
             if form.cleaned_data.get('new_password'):
-                changes['password'] = {'old': '***', 'new': 'Reset by Super Admin'}
+                changes['password'] = {'old': '***', 'new': 'Reset by Company Admin'}
             log_audit_event(
                 action='UPDATE',
                 model_name='CustomUser',
@@ -285,68 +322,41 @@ def user_edit_view(request, pk):
     )
 
 
-@permission_check(lambda u: u.can_manage_settings, 'Only Super Admin can manage system settings.')
+@permission_check(lambda u: u.can_manage_settings, 'Only Company Admin can manage company settings.')
 def settings_view(request):
-    company = CompanySettings.get_solo()
-    form = CompanySettingsForm(request.POST or None, instance=company)
+    company_cfg = CompanySettings.get_solo()
+    form = CompanySettingsForm(request.POST or None, request.FILES or None, instance=company_cfg)
     if request.method == 'POST' and form.is_valid():
         updated = form.save()
+        invalidate_tenant_branding_cache()
         log_audit_event(
             action='UPDATE',
             model_name='CompanySettings',
             object_id=updated.pk,
             object_repr=updated.company_name,
-            notes='Updated company CRM settings.',
+            notes='Updated white-label company branding and system settings.',
             request=request,
         )
-        messages.success(request, 'System & company settings saved successfully.')
+        messages.success(request, 'Company branding & settings saved successfully.')
         return redirect('accounts:settings')
 
-    db_engine = settings.DATABASES['default']['ENGINE']
-    is_sqlite = 'sqlite3' in db_engine
     return render(
         request,
         'accounts/settings.html',
         {
             'form': form,
-            'is_sqlite': is_sqlite,
-            'db_engine': db_engine,
+            'active_db_alias': get_current_tenant_db(),
             'active_nav': 'settings',
         },
     )
 
 
-@permission_check(lambda u: u.can_manage_settings, 'Only Super Admin can download database backups.')
+@permission_check(lambda u: u.can_manage_settings, 'Only Company Admin can download tenant backups.')
 def backup_download_view(request):
-    backup_type = request.GET.get('type', 'json')
     timestamp = timezone.localtime().strftime('%Y%m%d_%H%M%S')
+    tenant_db = get_current_tenant_db() or 'default'
+    slug = get_current_tenant_slug() or 'company'
 
-    if backup_type == 'sqlite' and 'sqlite3' in settings.DATABASES['default']['ENGINE']:
-        db_path = str(settings.DATABASES['default']['NAME'])
-        tmp_fd, tmp_path = tempfile.mkstemp(suffix='.sqlite3')
-        os.close(tmp_fd)
-        src = sqlite3.connect(db_path)
-        dst = sqlite3.connect(tmp_path)
-        with dst:
-            src.backup(dst)
-        dst.close()
-        src.close()
-
-        log_audit_event(
-            action='BACKUP',
-            model_name='Database',
-            object_repr=f'sqlite_backup_{timestamp}.sqlite3',
-            notes='Downloaded SQLite database snapshot.',
-            request=request,
-        )
-        with open(tmp_path, 'rb') as fh:
-            data = fh.read()
-        os.remove(tmp_path)
-        resp = HttpResponse(data, content_type='application/x-sqlite3')
-        resp['Content-Disposition'] = f'attachment; filename="almuqaddas_crm_backup_{timestamp}.sqlite3"'
-        return resp
-
-    # Portable JSON fixture backup (works on both SQLite and PostgreSQL)
     buf = io.StringIO()
     call_command(
         'dumpdata',
@@ -357,16 +367,17 @@ def backup_download_view(request):
         'payments',
         'documents',
         'audit',
+        database=tenant_db,
         indent=2,
         stdout=buf,
     )
     log_audit_event(
         action='BACKUP',
         model_name='Database',
-        object_repr=f'json_backup_{timestamp}.json',
-        notes='Downloaded portable JSON database backup.',
+        object_repr=f'{slug}_backup_{timestamp}.json',
+        notes='Company Admin downloaded tenant JSON backup.',
         request=request,
     )
     resp = HttpResponse(buf.getvalue(), content_type='application/json; charset=utf-8')
-    resp['Content-Disposition'] = f'attachment; filename="almuqaddas_crm_backup_{timestamp}.json"'
+    resp['Content-Disposition'] = f'attachment; filename="{slug}_crm_backup_{timestamp}.json"'
     return resp

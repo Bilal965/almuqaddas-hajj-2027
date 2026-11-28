@@ -1,7 +1,6 @@
 """Report calculation and Excel/PDF export tests."""
 import datetime
 from decimal import Decimal
-from django.test import TestCase, override_settings
 from django.urls import reverse
 
 from accounts.models import CustomUser
@@ -9,16 +8,12 @@ from bookings.models import Booking
 from hajis.models import Haji
 from packages.models import Package
 from payments.services import record_payment
+from tenant_core.test_utils import MultiTenantTestCase
 
 
-@override_settings(
-    STORAGES={
-        'default': {'BACKEND': 'django.core.files.storage.FileSystemStorage'},
-        'staticfiles': {'BACKEND': 'django.contrib.staticfiles.storage.StaticFilesStorage'},
-    }
-)
-class ReportAndExportTests(TestCase):
+class ReportAndExportTests(MultiTenantTestCase):
     def setUp(self):
+        super().setUp()
         self.accounts = CustomUser.objects.create_user(
             username='acct', password='Password123!', role=CustomUser.ROLE_ACCOUNTS_STAFF
         )
@@ -32,7 +27,7 @@ class ReportAndExportTests(TestCase):
             standard_rate=Decimal('450000.00'),
         )
         haji = Haji.objects.create(
-            full_name='Bilal', surname='Sheikh', contact_number='9820123456', full_address='Mumbai'
+            full_name='Bilal', surname='Sheikh', contact_number='9820123456', city='Mumbai', country='India'
         )
         booking = Booking.objects.create(
             haji=haji,
@@ -61,12 +56,10 @@ class ReportAndExportTests(TestCase):
             resp = self.client.get(reverse('reports:hub'), {'type': rtype})
             self.assertEqual(resp.status_code, 200)
 
-        # Excel Export (Payment Register & Report)
         xlsx_resp = self.client.get(reverse('reports:payment_register_excel'))
         self.assertEqual(xlsx_resp.status_code, 200)
         self.assertTrue(xlsx_resp.content.startswith(b'PK'))
 
-        # PDF Export (Payment Register & Report)
         pdf_resp = self.client.get(reverse('reports:payment_register_pdf'))
         self.assertEqual(pdf_resp.status_code, 200)
         self.assertTrue(pdf_resp.content.startswith(b'%PDF-'))

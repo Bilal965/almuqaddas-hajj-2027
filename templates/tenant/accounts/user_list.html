@@ -1,0 +1,102 @@
+{% extends 'base.html' %}
+{% block title %}User Management — {{ crm_company_name }}{% endblock %}
+{% block page_heading %}User Management &amp; Access Control{% endblock %}
+
+{% block content %}
+<div class="md3-card mb-3">
+  <div class="md3-card-body py-3">
+    <form method="get" class="row g-2 align-items-end">
+      <div class="col-12 col-md-5">
+        <label class="md3-field-label">Search Users</label>
+        <input type="text" name="q" value="{{ q }}" class="md3-input" placeholder="Name, username, email, phone...">
+      </div>
+      <div class="col-12 col-md-4">
+        <label class="md3-field-label">Role</label>
+        <select name="role" class="md3-select">
+          <option value="">All Roles</option>
+          {% for val, label in role_choices %}
+          <option value="{{ val }}" {% if role_filter == val %}selected{% endif %}>{{ label }}</option>
+          {% endfor %}
+        </select>
+      </div>
+      <div class="col-12 col-md-3 d-flex gap-2">
+        <button type="submit" class="md3-btn md3-btn-tonal flex-grow-1">Filter</button>
+        <a href="{% url 'accounts:user_create' %}" class="md3-btn md3-btn-primary">
+          <span class="material-symbols-outlined" style="font-size: 18px;">person_add</span>
+          <span>Add User</span>
+        </a>
+      </div>
+    </form>
+  </div>
+</div>
+
+<div class="md3-card overflow-hidden mb-4">
+  <div class="table-responsive">
+    <table class="md3-table">
+      <thead>
+        <tr>
+          <th>Username</th>
+          <th>Full Name</th>
+          <th>Email</th>
+          <th>Role</th>
+          <th>Branch</th>
+          <th>Status</th>
+          <th class="text-end">Action</th>
+        </tr>
+      </thead>
+      <tbody>
+        {% for u in users %}
+        <tr>
+          <td class="fw-semibold">{{ u.username }}</td>
+          <td>{{ u.display_name }}</td>
+          <td>{{ u.email|default:"—" }}</td>
+          <td><span class="md3-badge badge-overpaid">{{ u.get_role_display }}</span></td>
+          <td>{{ u.branch|default:"—" }}</td>
+          <td>
+            {% if u.is_locked %}
+            <span class="md3-badge badge-unpaid">Locked</span>
+            {% elif u.is_active %}
+            <span class="md3-badge badge-paid">Active</span>
+            {% else %}
+            <span class="md3-badge badge-neutral">Inactive</span>
+            {% endif %}
+          </td>
+          <td class="text-end">
+            <a href="{% url 'accounts:user_edit' u.pk %}" class="md3-btn md3-btn-sm md3-btn-outlined">Edit</a>
+          </td>
+        </tr>
+        {% empty %}
+        <tr><td colspan="7" class="text-center py-4 text-muted">No users found.</td></tr>
+        {% endfor %}
+      </tbody>
+    </table>
+  </div>
+</div>
+
+<!-- Login History -->
+<div class="md3-card overflow-hidden">
+  <div class="md3-card-header">
+    <h2 class="md3-card-title"><span class="material-symbols-outlined">login</span><span>Recent Portal Login History</span></h2>
+  </div>
+  <div class="table-responsive">
+    <table class="md3-table">
+      <thead>
+        <tr><th>Time</th><th>Username</th><th>Event</th><th>IP Address</th><th>Details</th></tr>
+      </thead>
+      <tbody>
+        {% for lh in login_history %}
+        <tr>
+          <td class="tabular-nums small">{{ lh.timestamp|date:"d-M-Y H:i:s" }}</td>
+          <td class="fw-semibold">{{ lh.username_snapshot|default:lh.object_repr }}</td>
+          <td><span class="md3-badge {% if lh.action == 'LOGIN_SUCCESS' %}badge-paid{% else %}badge-unpaid{% endif %}">{{ lh.get_action_display }}</span></td>
+          <td class="tabular-nums small">{{ lh.ip_address|default:"—" }}</td>
+          <td class="small text-muted">{{ lh.notes }}</td>
+        </tr>
+        {% empty %}
+        <tr><td colspan="5" class="text-center py-3 text-muted">No login events recorded yet.</td></tr>
+        {% endfor %}
+      </tbody>
+    </table>
+  </div>
+</div>
+{% endblock %}

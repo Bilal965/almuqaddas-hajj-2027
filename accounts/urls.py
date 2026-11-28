@@ -1,4 +1,4 @@
-"""URL routing for authentication, password reset, user management, and settings."""
+"""URL routing for tenant authentication, branding assets, user management, and Company Admin settings."""
 from django.contrib.auth import views as auth_views
 from django.urls import path, reverse_lazy
 from accounts.forms import StyledPasswordResetForm, StyledSetPasswordForm
@@ -7,6 +7,7 @@ from accounts import views
 app_name = 'accounts'
 
 urlpatterns = [
+    path('brand/<str:kind>/', views.brand_asset_view, name='brand_asset'),
     path('login/', views.login_view, name='login'),
     path('logout/', views.logout_view, name='logout'),
     path('password-change/', views.password_change_view, name='password_change'),

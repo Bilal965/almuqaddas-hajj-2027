@@ -4,6 +4,7 @@ from django.contrib.auth.decorators import login_required
 from django.db import transaction
 from django.http import JsonResponse
 from django.shortcuts import get_object_or_404, redirect, render
+from django.utils import timezone
 
 from accounts.permissions import permission_check
 from audit.utils import compute_model_diff, log_audit_event
@@ -15,7 +16,7 @@ from hajis.models import Haji
 @permission_check(lambda u: u.can_manage_hajis, 'You do not have permission to create bookings.')
 def booking_create_view(request, haji_id):
     haji = get_object_or_404(Haji, pk=haji_id)
-    form = BookingForm(request.POST or None)
+    form = BookingForm(request.POST or None, user=request.user)
     if request.method == 'POST' and form.is_valid():
         with transaction.atomic():
             booking = form.save(commit=False)
@@ -23,6 +24,8 @@ def booking_create_view(request, haji_id):
             booking.package_name_snapshot = booking.package.name
             if booking.package_rate_snapshot is None:
                 booking.package_rate_snapshot = booking.package.standard_rate
+            if booking.agent_id:
+                booking.agent_assigned_at = timezone.now()
             booking.created_by = request.user
             booking.updated_by = request.user
             booking.save()
@@ -33,7 +36,10 @@ def booking_create_view(request, haji_id):
             model_name='Booking',
             object_id=booking.pk,
             object_repr=str(booking),
-            notes=f'Agreement: {booking.agreement_amount}, Sharing: {booking.room_sharing}',
+            notes=(
+                f'Agent: {booking.agent.name if booking.agent_id else "None"}, '
+                f'Agreement: {booking.agreement_amount}, Sharing: {booking.room_sharing}'
+            ),
             request=request,
         )
         messages.success(request, f'New package booking added for {haji.display_name}.')
@@ -53,8 +59,10 @@ def booking_create_view(request, haji_id):
 
 @permission_check(lambda u: u.can_manage_hajis, 'You do not have permission to edit bookings.')
 def booking_edit_view(request, pk):
-    booking = get_object_or_404(Booking.objects.select_related('haji', 'package'), pk=pk)
+    booking = get_object_or_404(Booking.objects.select_related('haji', 'package', 'agent'), pk=pk)
+    old_agent_id = booking.agent_id
     old_data = {
+        'agent': str(booking.agent) if booking.agent_id else '',
         'package_name_snapshot': booking.package_name_snapshot,
         'package_rate_snapshot': booking.package_rate_snapshot,
         'agreement_amount': booking.agreement_amount,
@@ -62,12 +70,14 @@ def booking_edit_view(request, pk):
         'booking_date': booking.booking_date,
         'booking_remarks': booking.booking_remarks,
     }
-    form = BookingForm(request.POST or None, instance=booking)
+    form = BookingForm(request.POST or None, instance=booking, user=request.user)
     if request.method == 'POST' and form.is_valid():
         with transaction.atomic():
             locked = Booking.objects.select_for_update().get(pk=booking.pk)
             updated = form.save(commit=False)
             updated.package_name_snapshot = updated.package.name
+            if updated.agent_id and updated.agent_id != old_agent_id:
+                updated.agent_assigned_at = timezone.now()
             updated.updated_by = request.user
             updated.save()
             updated.recalculate_financials()
@@ -84,6 +94,9 @@ def booking_edit_view(request, pk):
                 'booking_remarks',
             ],
         )
+        new_agent_repr = str(updated.agent) if updated.agent_id else ''
+        if old_data['agent'] != new_agent_repr:
+            changes['agent'] = {'from': old_data['agent'], 'to': new_agent_repr}
         log_audit_event(
             action='UPDATE',
             model_name='Booking',

@@ -1,0 +1,33 @@
+{% extends 'platform/base.html' %}
+{% load crm_filters %}
+{% block title %}Subscription Plans{% endblock %}
+{% block page_heading %}Subscription Plans{% endblock %}
+{% block content %}
+<div class="d-flex justify-content-end mb-3">
+  <a href="{% url 'platform_admin:plan_create' %}" class="md3-btn md3-btn-primary">+ Add Subscription Plan</a>
+</div>
+<div class="row g-3">
+  {% for p in plans %}
+  <div class="col-12 col-md-6 col-xl-4">
+    <div class="md3-card h-100 d-flex flex-column">
+      <div class="md3-card-header">
+        <h2 class="md3-card-title">{{ p.name }}</h2>
+        <span class="md3-badge {% if p.is_active %}badge-paid{% else %}badge-neutral{% endif %}">{% if p.is_active %}Active{% else %}Inactive{% endif %}</span>
+      </div>
+      <div class="md3-card-body flex-grow-1 small">
+        <div class="d-flex justify-content-between mb-2"><span>Monthly / Annual</span><strong class="tabular-nums">{{ p.monthly_price|inr }} / {{ p.annual_price|inr }}</strong></div>
+        <div class="d-flex justify-content-between mb-2"><span>Max Users</span><strong class="tabular-nums">{{ p.max_users }}</strong></div>
+        <div class="d-flex justify-content-between mb-2"><span>Max Hajis</span><strong class="tabular-nums">{{ p.max_hajis }}</strong></div>
+        <div class="d-flex justify-content-between mb-2"><span>Storage Limit</span><strong class="tabular-nums">{{ p.storage_limit_mb }} MB</strong></div>
+        <div class="d-flex justify-content-between mb-2"><span>Trial Period</span><strong>{{ p.trial_days }} Days</strong></div>
+        <p class="text-muted mb-0 mt-2">{{ p.description }}</p>
+      </div>
+      <div class="haji-card-footer">
+        <span class="text-muted small">Code: <code>{{ p.code }}</code></span>
+        <a href="{% url 'platform_admin:plan_edit' p.pk %}" class="md3-btn md3-btn-sm md3-btn-outlined">Edit Plan</a>
+      </div>
+    </div>
+  </div>
+  {% endfor %}
+</div>
+{% endblock %}

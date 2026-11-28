@@ -1,0 +1,398 @@
+{% extends 'base.html' %}
+{% block title %}{{ page_title }} — {{ crm_company_name }}{% endblock %}
+{% block page_heading %}{{ page_title }}{% endblock %}
+
+{% block content %}
+<script id="package-rates-data" type="application/json">{{ packages_rates_json|safe }}</script>
+
+<form id="hajiRegistrationForm" method="post" enctype="multipart/form-data" novalidate
+      data-validate-url="{% url 'hajis:validate_unique_ajax' %}"
+      data-haji-id="{% if is_edit and haji %}{{ haji.pk }}{% endif %}">
+  {% csrf_token %}
+
+  {% if form.non_field_errors %}
+  <div class="alert alert-danger rounded-3 mb-3">{{ form.non_field_errors }}</div>
+  {% endif %}
+
+  <div class="row g-4">
+    <!-- Personal Information -->
+    <div class="col-12 col-lg-6">
+      <div class="md3-card h-100">
+        <div class="md3-card-header">
+          <h2 class="md3-card-title">
+            <span class="material-symbols-outlined">person</span>
+            <span>Personal Information</span>
+          </h2>
+          {% if is_edit and haji %}
+          <span class="md3-badge badge-neutral tabular-nums">{{ haji.formatted_serial }}</span>
+          {% else %}
+          <span class="md3-badge badge-neutral">Serial No: Auto-Generated</span>
+          {% endif %}
+        </div>
+        <div class="md3-card-body">
+          <div class="row g-3">
+            <div class="col-12">
+              <label for="{{ form.photo.id_for_label }}" class="md3-field-label">{{ form.photo.label }}</label>
+              {{ form.photo }}
+              <div class="md3-help-text">JPG, PNG, or WEBP (Max 5 MB).</div>
+              {% for err in form.photo.errors %}<div class="md3-error-text">{{ err }}</div>{% endfor %}
+            </div>
+            <div class="col-12 col-sm-6">
+              <label for="{{ form.full_name.id_for_label }}" class="md3-field-label">{{ form.full_name.label }} *</label>
+              {{ form.full_name }}
+              {% for err in form.full_name.errors %}<div class="md3-error-text">{{ err }}</div>{% endfor %}
+            </div>
+            <div class="col-12 col-sm-6">
+              <label for="{{ form.surname.id_for_label }}" class="md3-field-label">{{ form.surname.label }} *</label>
+              {{ form.surname }}
+              {% for err in form.surname.errors %}<div class="md3-error-text">{{ err }}</div>{% endfor %}
+            </div>
+            <div class="col-12 col-sm-6">
+              <label for="{{ form.date_of_birth.id_for_label }}" class="md3-field-label">{{ form.date_of_birth.label }}</label>
+              {{ form.date_of_birth }}
+              {% for err in form.date_of_birth.errors %}<div class="md3-error-text">{{ err }}</div>{% endfor %}
+            </div>
+            <div class="col-12 col-sm-6">
+              <label for="{{ form.place_of_birth.id_for_label }}" class="md3-field-label">{{ form.place_of_birth.label }}</label>
+              {{ form.place_of_birth }}
+              {% for err in form.place_of_birth.errors %}<div class="md3-error-text">{{ err }}</div>{% endfor %}
+            </div>
+            <div class="col-12 col-sm-6">
+              <label for="{{ form.contact_number.id_for_label }}" class="md3-field-label">{{ form.contact_number.label }}</label>
+              {{ form.contact_number }}
+              <div class="md3-unique-feedback small mt-1" id="feedback_id_contact_number"></div>
+              {% for err in form.contact_number.errors %}<div class="md3-error-text">{{ err }}</div>{% endfor %}
+            </div>
+            <div class="col-12 col-sm-6">
+              <label for="{{ form.emergency_contact_number.id_for_label }}" class="md3-field-label">{{ form.emergency_contact_number.label }}</label>
+              {{ form.emergency_contact_number }}
+              {% for err in form.emergency_contact_number.errors %}<div class="md3-error-text">{{ err }}</div>{% endfor %}
+            </div>
+          </div>
+        </div>
+      </div>
+    </div>
+
+    <!-- Structured Address Information -->
+    <div class="col-12 col-lg-6">
+      <div class="md3-card h-100">
+        <div class="md3-card-header">
+          <h2 class="md3-card-title">
+            <span class="material-symbols-outlined">home_pin</span>
+            <span>Structured Address Information</span>
+          </h2>
+          <span class="md3-badge badge-neutral">International Supported</span>
+        </div>
+        <div class="md3-card-body">
+          <div class="row g-3">
+            <div class="col-12 col-sm-6">
+              <label for="{{ form.house_number.id_for_label }}" class="md3-field-label">{{ form.house_number.label }}</label>
+              {{ form.house_number }}
+              {% for err in form.house_number.errors %}<div class="md3-error-text">{{ err }}</div>{% endfor %}
+            </div>
+            <div class="col-12 col-sm-6">
+              <label for="{{ form.floor_number.id_for_label }}" class="md3-field-label">{{ form.floor_number.label }}</label>
+              {{ form.floor_number }}
+              {% for err in form.floor_number.errors %}<div class="md3-error-text">{{ err }}</div>{% endfor %}
+            </div>
+            <div class="col-12">
+              <label for="{{ form.street_building.id_for_label }}" class="md3-field-label">{{ form.street_building.label }}</label>
+              {{ form.street_building }}
+              {% for err in form.street_building.errors %}<div class="md3-error-text">{{ err }}</div>{% endfor %}
+            </div>
+            <div class="col-12 col-sm-6">
+              <label for="{{ form.area_locality.id_for_label }}" class="md3-field-label">{{ form.area_locality.label }}</label>
+              {{ form.area_locality }}
+              {% for err in form.area_locality.errors %}<div class="md3-error-text">{{ err }}</div>{% endfor %}
+            </div>
+            <div class="col-12 col-sm-6">
+              <label for="{{ form.city.id_for_label }}" class="md3-field-label">{{ form.city.label }} *</label>
+              {{ form.city }}
+              {% for err in form.city.errors %}<div class="md3-error-text">{{ err }}</div>{% endfor %}
+            </div>
+            <div class="col-12 col-sm-4">
+              <label for="{{ form.state.id_for_label }}" class="md3-field-label">{{ form.state.label }}</label>
+              {{ form.state }}
+              {% for err in form.state.errors %}<div class="md3-error-text">{{ err }}</div>{% endfor %}
+            </div>
+            <div class="col-6 col-sm-4">
+              <label for="{{ form.pin_code.id_for_label }}" class="md3-field-label">{{ form.pin_code.label }}</label>
+              {{ form.pin_code }}
+              {% for err in form.pin_code.errors %}<div class="md3-error-text">{{ err }}</div>{% endfor %}
+            </div>
+            <div class="col-6 col-sm-4">
+              <label for="{{ form.country.id_for_label }}" class="md3-field-label">{{ form.country.label }} *</label>
+              {{ form.country }}
+              {% for err in form.country.errors %}<div class="md3-error-text">{{ err }}</div>{% endfor %}
+            </div>
+          </div>
+        </div>
+      </div>
+    </div>
+
+    <!-- Passport & Identity Information -->
+    <div class="col-12 col-lg-6">
+      <div class="md3-card h-100">
+        <div class="md3-card-header">
+          <h2 class="md3-card-title">
+            <span class="material-symbols-outlined">badge</span>
+            <span>Passport &amp; Identity Details</span>
+          </h2>
+          {% if is_edit and haji %}
+          <span class="md3-badge {{ haji.passport_status_info.badge_class }}">{{ haji.passport_status_info.label }}</span>
+          {% endif %}
+        </div>
+        <div class="md3-card-body">
+          {% if is_edit and haji and haji.passport_status_info.code in 'EXPIRED,EXPIRING_3M,EXPIRING_6M' %}
+          <div class="alert {% if haji.passport_status_info.code == 'EXPIRING_6M' %}alert-warning{% else %}alert-danger{% endif %} small py-2 px-3 rounded-3 mb-3">
+            <strong>Passport Warning:</strong> {{ haji.passport_status_info.label }}.
+          </div>
+          {% endif %}
+          <div class="row g-3">
+            <div class="col-12 col-sm-6">
+              <label for="{{ form.passport_number.id_for_label }}" class="md3-field-label">{{ form.passport_number.label }}</label>
+              {{ form.passport_number }}
+              <div class="md3-unique-feedback small mt-1" id="feedback_id_passport_number"></div>
+              {% for err in form.passport_number.errors %}<div class="md3-error-text">{{ err }}</div>{% endfor %}
+            </div>
+            <div class="col-12 col-sm-6">
+              <label for="{{ form.passport_issue_place.id_for_label }}" class="md3-field-label">{{ form.passport_issue_place.label }}</label>
+              {{ form.passport_issue_place }}
+              {% for err in form.passport_issue_place.errors %}<div class="md3-error-text">{{ err }}</div>{% endfor %}
+            </div>
+            <div class="col-12 col-sm-6">
+              <label for="{{ form.passport_issue_date.id_for_label }}" class="md3-field-label">{{ form.passport_issue_date.label }}</label>
+              {{ form.passport_issue_date }}
+              {% for err in form.passport_issue_date.errors %}<div class="md3-error-text">{{ err }}</div>{% endfor %}
+            </div>
+            <div class="col-12 col-sm-6">
+              <label for="{{ form.passport_expiry_date.id_for_label }}" class="md3-field-label">{{ form.passport_expiry_date.label }}</label>
+              {{ form.passport_expiry_date }}
+              {% for err in form.passport_expiry_date.errors %}<div class="md3-error-text">{{ err }}</div>{% endfor %}
+            </div>
+            <div class="col-12 col-sm-6">
+              <label for="{{ form.pan_number.id_for_label }}" class="md3-field-label">{{ form.pan_number.label }}</label>
+              {{ form.pan_number }}
+              <div class="md3-unique-feedback small mt-1" id="feedback_id_pan_number"></div>
+              {% for err in form.pan_number.errors %}<div class="md3-error-text">{{ err }}</div>{% endfor %}
+            </div>
+            <div class="col-12 col-sm-6">
+              <label for="{{ form.aadhaar_number.id_for_label }}" class="md3-field-label">{{ form.aadhaar_number.label }}</label>
+              {{ form.aadhaar_number }}
+              <div class="md3-unique-feedback small mt-1" id="feedback_id_aadhaar_number"></div>
+              {% for err in form.aadhaar_number.errors %}<div class="md3-error-text">{{ err }}</div>{% endfor %}
+            </div>
+            <div class="col-12 col-sm-6">
+              <label for="{{ form.passport_document.id_for_label }}" class="md3-field-label">{{ form.passport_document.label }}</label>
+              {{ form.passport_document }}
+              {% for err in form.passport_document.errors %}<div class="md3-error-text">{{ err }}</div>{% endfor %}
+            </div>
+            <div class="col-12 col-sm-6">
+              <label for="{{ form.aadhaar_document.id_for_label }}" class="md3-field-label">{{ form.aadhaar_document.label }}</label>
+              {{ form.aadhaar_document }}
+              {% for err in form.aadhaar_document.errors %}<div class="md3-error-text">{{ err }}</div>{% endfor %}
+            </div>
+            <div class="col-12 col-sm-6">
+              <label for="{{ form.payment_receipt_document.id_for_label }}" class="md3-field-label">{{ form.payment_receipt_document.label }}</label>
+              {{ form.payment_receipt_document }}
+              {% for err in form.payment_receipt_document.errors %}<div class="md3-error-text">{{ err }}</div>{% endfor %}
+            </div>
+            <div class="col-12 col-sm-6">
+              <label for="{{ form.other_document.id_for_label }}" class="md3-field-label">{{ form.other_document.label }}</label>
+              {{ form.other_document }}
+              {% for err in form.other_document.errors %}<div class="md3-error-text">{{ err }}</div>{% endfor %}
+            </div>
+          </div>
+        </div>
+      </div>
+    </div>
+
+    <!-- HAJI DOCUMENT VERIFICATION & OPERATIONAL STATUS -->
+    <div class="col-12 col-lg-6">
+      <div class="md3-card h-100">
+        <div class="md3-card-header">
+          <h2 class="md3-card-title">
+            <span class="material-symbols-outlined">fact_check</span>
+            <span>Haji Document Verification &amp; Operational Status</span>
+          </h2>
+        </div>
+        <div class="md3-card-body">
+          <div class="row g-3">
+            <div class="col-12 col-sm-6">
+              <label for="{{ form.aadhaar_linked_status.id_for_label }}" class="md3-field-label">A. Aadhaar Linked</label>
+              {{ form.aadhaar_linked_status }}
+            </div>
+            <div class="col-12 col-sm-6">
+              <label for="{{ form.pan_linked_status.id_for_label }}" class="md3-field-label">B. PAN Linked</label>
+              {{ form.pan_linked_status }}
+            </div>
+
+            <div class="col-12 pt-2 border-top">
+              <label class="d-flex align-items-center gap-2 fw-semibold mb-2" style="cursor: pointer;">
+                {{ form.is_vaccinated }}
+                <span>C. Is Haji Vaccinated?</span>
+              </label>
+              <div class="row g-2">
+                <div class="col-12 col-sm-5">
+                  <label class="md3-field-label">Vaccination Date</label>
+                  {{ form.vaccination_date }}
+                </div>
+                <div class="col-12 col-sm-7">
+                  <label class="md3-field-label">Vaccination Certificate</label>
+                  {{ form.vaccination_certificate }}
+                  {% for err in form.vaccination_certificate.errors %}<div class="md3-error-text">{{ err }}</div>{% endfor %}
+                </div>
+                <div class="col-12">
+                  <label class="md3-field-label">Vaccination Remarks</label>
+                  {{ form.vaccination_remarks }}
+                </div>
+              </div>
+            </div>
+
+            <div class="col-12 pt-2 border-top">
+              <label class="d-flex align-items-center gap-2 fw-semibold mb-2" style="cursor: pointer;">
+                {{ form.welcome_kit_received }}
+                <span>D. Welcome Kit Received?</span>
+              </label>
+              <div class="row g-2">
+                <div class="col-12 col-sm-5">
+                  <label class="md3-field-label">Received Date</label>
+                  {{ form.welcome_kit_date }}
+                </div>
+                <div class="col-12 col-sm-7">
+                  <label class="md3-field-label">Handed Over By (Staff Name)</label>
+                  {{ form.welcome_kit_handed_by }}
+                </div>
+                <div class="col-12">
+                  <label class="md3-field-label">Welcome Kit Remarks</label>
+                  {{ form.welcome_kit_remarks }}
+                </div>
+              </div>
+            </div>
+          </div>
+        </div>
+      </div>
+    </div>
+
+    <!-- Travel & Departure Information -->
+    <div class="col-12">
+      <div class="md3-card">
+        <div class="md3-card-header">
+          <h2 class="md3-card-title">
+            <span class="material-symbols-outlined">flight_takeoff</span>
+            <span>Travel &amp; Departure Information</span>
+          </h2>
+          <span class="md3-badge badge-overpaid">Tentative Schedule (Subject to Airline Confirmation)</span>
+        </div>
+        <div class="md3-card-body">
+          <div class="row g-3">
+            <div class="col-12 col-sm-6 col-lg-3">
+              <label for="{{ form.departure_place.id_for_label }}" class="md3-field-label">{{ form.departure_place.label }}</label>
+              {{ form.departure_place }}
+            </div>
+            <div class="col-12 col-sm-6 col-lg-3">
+              <label for="{{ form.arrival_place.id_for_label }}" class="md3-field-label">{{ form.arrival_place.label }}</label>
+              {{ form.arrival_place }}
+            </div>
+            <div class="col-12 col-sm-6 col-lg-3">
+              <label for="{{ form.tentative_departure_date.id_for_label }}" class="md3-field-label">{{ form.tentative_departure_date.label }}</label>
+              {{ form.tentative_departure_date }}
+            </div>
+            <div class="col-12 col-sm-6 col-lg-3">
+              <label for="{{ form.tentative_arrival_date.id_for_label }}" class="md3-field-label">{{ form.tentative_arrival_date.label }}</label>
+              {{ form.tentative_arrival_date }}
+              {% for err in form.tentative_arrival_date.errors %}<div class="md3-error-text">{{ err }}</div>{% endfor %}
+            </div>
+          </div>
+        </div>
+      </div>
+    </div>
+
+    <!-- Agent Information -->
+    <div class="col-12">
+      <div class="md3-card">
+        <div class="md3-card-header">
+          <h2 class="md3-card-title">
+            <span class="material-symbols-outlined">support_agent</span>
+            <span>AGENT INFORMATION</span>
+          </h2>
+          {% if request.user.can_manage_agents and not form.agent.field.queryset.exists %}
+          <a href="{% url 'agents:create' %}" class="md3-btn md3-btn-sm md3-btn-tonal">Add Active Agent First</a>
+          {% endif %}
+        </div>
+        <div class="md3-card-body">
+          <div class="row g-3">
+            <div class="col-12 col-md-6">
+              <label for="{{ form.agent.id_for_label }}" class="md3-field-label">{{ form.agent.label }}</label>
+              {{ form.agent }}
+              <div class="md3-help-text">Shows active agents for this company. Contact number loads automatically from database.</div>
+              {% for err in form.agent.errors %}<div class="md3-error-text">{{ err }}</div>{% endfor %}
+            </div>
+            <div class="col-12 col-md-6">
+              <label for="{{ form.agent_contact_display.id_for_label }}" class="md3-field-label">{{ form.agent_contact_display.label }}</label>
+              {{ form.agent_contact_display }}
+              <div class="md3-help-text">Read-only registered agent phone number from Agent Master.</div>
+            </div>
+          </div>
+        </div>
+      </div>
+    </div>
+
+    <!-- Booking Information -->
+    <div class="col-12">
+      <div class="md3-card">
+        <div class="md3-card-header">
+          <h2 class="md3-card-title">
+            <span class="material-symbols-outlined">luggage</span>
+            <span>Booking &amp; Package Agreement</span>
+          </h2>
+          {% if not form.package.field.queryset.exists %}
+          <a href="{% url 'packages:create' %}" class="md3-btn md3-btn-sm md3-btn-tonal">Create Package First</a>
+          {% endif %}
+        </div>
+        <div class="md3-card-body">
+          <div class="row g-3">
+            <div class="col-12 col-md-4">
+              <label for="{{ form.package.id_for_label }}" class="md3-field-label">{{ form.package.label }} *</label>
+              {{ form.package }}
+              {% for err in form.package.errors %}<div class="md3-error-text">{{ err }}</div>{% endfor %}
+            </div>
+            <div class="col-6 col-md-2">
+              <label for="{{ form.package_rate.id_for_label }}" class="md3-field-label">{{ form.package_rate.label }} *</label>
+              {{ form.package_rate }}
+              {% for err in form.package_rate.errors %}<div class="md3-error-text">{{ err }}</div>{% endfor %}
+            </div>
+            <div class="col-6 col-md-2">
+              <label for="{{ form.agreement_amount.id_for_label }}" class="md3-field-label">{{ form.agreement_amount.label }} *</label>
+              {{ form.agreement_amount }}
+              {% for err in form.agreement_amount.errors %}<div class="md3-error-text">{{ err }}</div>{% endfor %}
+            </div>
+            <div class="col-6 col-md-2">
+              <label for="{{ form.room_sharing.id_for_label }}" class="md3-field-label">{{ form.room_sharing.label }} *</label>
+              {{ form.room_sharing }}
+              {% for err in form.room_sharing.errors %}<div class="md3-error-text">{{ err }}</div>{% endfor %}
+            </div>
+            <div class="col-6 col-md-2">
+              <label for="{{ form.booking_date.id_for_label }}" class="md3-field-label">{{ form.booking_date.label }} *</label>
+              {{ form.booking_date }}
+              {% for err in form.booking_date.errors %}<div class="md3-error-text">{{ err }}</div>{% endfor %}
+            </div>
+            <div class="col-12">
+              <label for="{{ form.booking_remarks.id_for_label }}" class="md3-field-label">{{ form.booking_remarks.label }}</label>
+              {{ form.booking_remarks }}
+            </div>
+          </div>
+
+          <div class="d-flex justify-content-end gap-2 mt-4 pt-3 border-top">
+            <a href="{% if is_edit and haji %}{% url 'hajis:detail' haji.pk %}{% else %}{% url 'hajis:list' %}{% endif %}" class="md3-btn md3-btn-outlined">Cancel</a>
+            <button type="submit" class="md3-btn md3-btn-primary">
+              <span class="material-symbols-outlined" style="font-size: 18px;">save</span>
+              <span>{% if is_edit %}Update Haji Profile{% else %}Register Haji{% endif %}</span>
+            </button>
+          </div>
+        </div>
+      </div>
+    </div>
+  </div>
+</form>
+{% endblock %}

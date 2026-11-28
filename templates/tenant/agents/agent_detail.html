@@ -1,0 +1,171 @@
+{% extends 'base.html' %}
+{% load crm_filters %}
+{% block title %}{{ agent.name }} ({{ agent.agent_id }}) — {{ crm_company_name }}{% endblock %}
+{% block page_heading %}Agent Profile: {{ agent.name }}{% endblock %}
+
+{% block content %}
+<div class="md3-card mb-4">
+  <div class="md3-card-body d-flex flex-wrap align-items-center justify-content-between gap-3">
+    <div class="d-flex align-items-center gap-3">
+      <div class="haji-avatar-fallback" style="width:56px;height:56px;font-size:20px;">
+        <span class="material-symbols-outlined">support_agent</span>
+      </div>
+      <div>
+        <div class="d-flex align-items-center gap-2 flex-wrap">
+          <span class="md3-badge badge-overpaid tabular-nums">{{ agent.agent_id }}</span>
+          {% if agent.is_active %}
+          <span class="md3-badge badge-paid">Active</span>
+          {% else %}
+          <span class="md3-badge badge-neutral">Inactive</span>
+          {% endif %}
+        </div>
+        <h2 class="h4 fw-bold mb-1 mt-1">{{ agent.name }}</h2>
+        <div class="text-muted small">
+          <span>{{ agent.contact_number }}</span>
+          {% if agent.agency_name %} &bull; <span>{{ agent.agency_name }}</span>{% endif %}
+        </div>
+      </div>
+    </div>
+
+    <div class="d-flex flex-wrap gap-2">
+      <a href="{% url 'hajis:list' %}?agent={{ agent.pk }}" class="md3-btn md3-btn-tonal">
+        <span class="material-symbols-outlined" style="font-size: 18px;">groups</span>
+        <span>View Assigned Hajis ({{ assigned_hajis|length }})</span>
+      </a>
+      {% if request.user.can_manage_agents %}
+      <a href="{% url 'agents:edit' agent.pk %}" class="md3-btn md3-btn-primary">
+        <span class="material-symbols-outlined" style="font-size: 18px;">edit</span>
+        <span>Edit Agent</span>
+      </a>
+      <form method="post" action="{% url 'agents:toggle' agent.pk %}" class="d-inline">
+        {% csrf_token %}
+        <button type="submit" class="md3-btn md3-btn-outlined">
+          {% if agent.is_active %}Deactivate{% else %}Activate{% endif %}
+        </button>
+      </form>
+      {% endif %}
+      <a href="{% url 'agents:list' %}" class="md3-btn md3-btn-outlined">Back</a>
+    </div>
+  </div>
+</div>
+
+<!-- KPI Strip -->
+<div class="row g-3 mb-4">
+  <div class="col-6 col-md-3">
+    <div class="md3-card md3-kpi-card">
+      <div class="md3-kpi-label">Assigned Hajis</div>
+      <div class="md3-kpi-value tabular-nums">{{ assigned_hajis|length }}</div>
+    </div>
+  </div>
+  <div class="col-6 col-md-3">
+    <div class="md3-card md3-kpi-card">
+      <div class="md3-kpi-label">Total Booking Amount</div>
+      <div class="md3-kpi-value tabular-nums">{{ total_agreed|inr }}</div>
+    </div>
+  </div>
+  <div class="col-6 col-md-3">
+    <div class="md3-card md3-kpi-card">
+      <div class="md3-kpi-label">Collected Amount</div>
+      <div class="md3-kpi-value text-success tabular-nums">{{ total_collected|inr }}</div>
+    </div>
+  </div>
+  <div class="col-6 col-md-3">
+    <div class="md3-card md3-kpi-card">
+      <div class="md3-kpi-label">Pending Balance</div>
+      <div class="md3-kpi-value text-danger tabular-nums">{{ total_pending|inr }}</div>
+    </div>
+  </div>
+</div>
+
+<div class="row g-4">
+  <!-- Profile Details -->
+  <div class="col-12 col-lg-4">
+    <div class="md3-card h-100">
+      <div class="md3-card-header">
+        <h3 class="md3-card-title">
+          <span class="material-symbols-outlined">badge</span>
+          <span>Contact &amp; Agency Info</span>
+        </h3>
+      </div>
+      <div class="md3-card-body">
+        <dl class="row mb-0 small g-2">
+          <dt class="col-5 text-muted">Agent ID</dt>
+          <dd class="col-7 fw-semibold tabular-nums">{{ agent.agent_id }}</dd>
+
+          <dt class="col-5 text-muted">Contact Number</dt>
+          <dd class="col-7 tabular-nums">{{ agent.contact_number }}</dd>
+
+          <dt class="col-5 text-muted">Alternate Phone</dt>
+          <dd class="col-7 tabular-nums">{{ agent.alternate_contact_number|default:"—" }}</dd>
+
+          <dt class="col-5 text-muted">Email</dt>
+          <dd class="col-7 text-break">{{ agent.email|default:"—" }}</dd>
+
+          <dt class="col-5 text-muted">Agency / Company</dt>
+          <dd class="col-7">{{ agent.agency_name|default:"—" }}</dd>
+
+          <dt class="col-5 text-muted">Address</dt>
+          <dd class="col-7">{{ agent.address|default:"—"|linebreaksbr }}</dd>
+
+          <dt class="col-5 text-muted">Remarks</dt>
+          <dd class="col-7">{{ agent.remarks|default:"—"|linebreaksbr }}</dd>
+        </dl>
+      </div>
+    </div>
+  </div>
+
+  <!-- Agent-wise Haji Bookings -->
+  <div class="col-12 col-lg-8">
+    <div class="md3-card h-100">
+      <div class="md3-card-header">
+        <h3 class="md3-card-title">
+          <span class="material-symbols-outlined">luggage</span>
+          <span>Assigned Haji Bookings ({{ total_bookings }})</span>
+        </h3>
+      </div>
+      <div class="md3-table-wrap">
+        <table class="md3-table">
+          <thead>
+            <tr>
+              <th>Serial</th>
+              <th>Haji Pilgrim</th>
+              <th>Package</th>
+              <th class="text-end">Agreed</th>
+              <th class="text-end">Pending</th>
+              <th>Status</th>
+            </tr>
+          </thead>
+          <tbody>
+            {% for b in bookings %}
+            <tr>
+              <td class="fw-semibold tabular-nums">
+                <a href="{% url 'hajis:detail' b.haji_id %}" class="text-decoration-none">{{ b.haji.formatted_serial }}</a>
+              </td>
+              <td>
+                <a href="{% url 'hajis:detail' b.haji_id %}" class="fw-semibold text-dark text-decoration-none">
+                  {{ b.haji.display_name }}
+                </a>
+                <div class="text-muted small">{{ b.haji.contact_number }}</div>
+              </td>
+              <td>
+                <div>{{ b.package_name_snapshot }}</div>
+                <div class="text-muted small">{{ b.booking_date|date:"d M Y" }}</div>
+              </td>
+              <td class="text-end tabular-nums">{{ b.agreement_amount|inr }}</td>
+              <td class="text-end tabular-nums">{{ b.pending_amount|inr }}</td>
+              <td>
+                <span class="md3-badge {{ b.status_badge_class }}">{{ b.get_payment_status_display }}</span>
+              </td>
+            </tr>
+            {% empty %}
+            <tr>
+              <td colspan="6" class="text-center text-muted py-5">No Haji bookings are currently assigned to this agent.</td>
+            </tr>
+            {% endfor %}
+          </tbody>
+        </table>
+      </div>
+    </div>
+  </div>
+</div>
+{% endblock %}

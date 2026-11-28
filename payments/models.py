@@ -7,11 +7,12 @@ from django.core.validators import MinValueValidator
 from django.db import models, transaction
 from django.db.models import Max
 from django.utils import timezone
+from tenant_core.state import tenant_media_relpath
 
 
 def receipt_upload_path(instance, filename):
     ext = os.path.splitext(filename)[1].lower() or '.pdf'
-    return f'receipts/{uuid.uuid4().hex}{ext}'
+    return tenant_media_relpath(f'receipts/{uuid.uuid4().hex}{ext}')
 
 
 class PaymentTransaction(models.Model):

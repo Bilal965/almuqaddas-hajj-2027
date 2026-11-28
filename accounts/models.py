@@ -1,22 +1,36 @@
-"""CustomUser and CompanySettings models for Al-Muqaddas CRM."""
+"""CustomUser (with 6 tenant roles) and White-Label CompanySettings models."""
+import os
+import uuid
 from django.contrib.auth.models import AbstractUser
 from django.db import models
 from django.utils import timezone
+from tenant_core.state import tenant_media_relpath
+
+
+def brand_upload_path(instance, filename):
+    ext = os.path.splitext(filename)[1].lower() or '.png'
+    return tenant_media_relpath(f'branding/{uuid.uuid4().hex}{ext}')
 
 
 class CustomUser(AbstractUser):
-    """Enterprise user model with strict role-based access control and lockout tracking."""
+    """Tenant-scoped CRM user model with strict role-based access control."""
 
-    ROLE_SUPER_ADMIN = 'SUPER_ADMIN'
+    ROLE_COMPANY_ADMIN = 'COMPANY_ADMIN'
+    ROLE_SUPER_ADMIN = 'SUPER_ADMIN'  # Legacy alias treated identically to Company Admin
     ROLE_MANAGER = 'MANAGER'
     ROLE_BOOKING_STAFF = 'BOOKING_STAFF'
     ROLE_ACCOUNTS_STAFF = 'ACCOUNTS_STAFF'
+    ROLE_OPERATIONS_STAFF = 'OPERATIONS_STAFF'
+    ROLE_READ_ONLY = 'READ_ONLY'
 
     ROLE_CHOICES = (
+        (ROLE_COMPANY_ADMIN, 'Company Admin'),
         (ROLE_SUPER_ADMIN, 'Super Admin'),
         (ROLE_MANAGER, 'Manager'),
         (ROLE_BOOKING_STAFF, 'Booking Staff'),
         (ROLE_ACCOUNTS_STAFF, 'Accounts Staff'),
+        (ROLE_OPERATIONS_STAFF, 'Operations Staff'),
+        (ROLE_READ_ONLY, 'Read-Only Staff'),
     )
 
     role = models.CharField(
@@ -51,8 +65,12 @@ class CustomUser(AbstractUser):
 
     # Role convenience helpers
     @property
+    def is_company_admin(self):
+        return self.is_superuser or self.role in (self.ROLE_COMPANY_ADMIN, self.ROLE_SUPER_ADMIN)
+
+    @property
     def is_super_admin(self):
-        return self.is_superuser or self.role == self.ROLE_SUPER_ADMIN
+        return self.is_company_admin
 
     @property
     def is_manager(self):
@@ -66,85 +84,142 @@ class CustomUser(AbstractUser):
     def is_accounts_staff(self):
         return self.role == self.ROLE_ACCOUNTS_STAFF
 
+    @property
+    def is_operations_staff(self):
+        return self.role == self.ROLE_OPERATIONS_STAFF
+
+    @property
+    def is_read_only(self):
+        return self.role == self.ROLE_READ_ONLY
+
     # Granular permission checks enforced on backend
     @property
     def can_manage_users(self):
-        return self.is_super_admin
+        return self.is_company_admin
 
     @property
     def can_view_audit_logs(self):
-        return self.is_super_admin
+        return self.is_company_admin
 
     @property
     def can_manage_settings(self):
-        return self.is_super_admin
+        return self.is_company_admin
 
     @property
     def can_manage_hajis(self):
-        return self.is_super_admin or self.role in (self.ROLE_MANAGER, self.ROLE_BOOKING_STAFF)
+        return self.is_company_admin or self.role in (self.ROLE_MANAGER, self.ROLE_BOOKING_STAFF)
+
+    @property
+    def can_manage_operations(self):
+        """Allows updating travel schedules, Aadhaar/PAN verification, vaccination, and welcome kit."""
+        return self.is_company_admin or self.role in (
+            self.ROLE_MANAGER,
+            self.ROLE_BOOKING_STAFF,
+            self.ROLE_OPERATIONS_STAFF,
+        )
 
     @property
     def can_delete_hajis(self):
-        return self.is_super_admin or self.role == self.ROLE_MANAGER
+        return self.is_company_admin or self.role == self.ROLE_MANAGER
 
     @property
     def can_manage_packages(self):
-        return self.is_super_admin or self.role == self.ROLE_MANAGER
+        return self.is_company_admin or self.role == self.ROLE_MANAGER
+
+    @property
+    def can_manage_agents(self):
+        return self.is_company_admin or self.role == self.ROLE_MANAGER
+
+    @property
+    def can_view_agents(self):
+        return True
+
+    @property
+    def can_assign_inactive_agent(self):
+        return self.is_company_admin or self.role == self.ROLE_MANAGER
 
     @property
     def can_manage_payments(self):
-        return self.is_super_admin or self.role in (self.ROLE_MANAGER, self.ROLE_ACCOUNTS_STAFF)
+        return self.is_company_admin or self.role in (self.ROLE_MANAGER, self.ROLE_ACCOUNTS_STAFF)
 
     @property
     def can_reverse_payments(self):
-        return self.is_super_admin or self.role in (self.ROLE_MANAGER, self.ROLE_ACCOUNTS_STAFF)
+        return self.is_company_admin or self.role in (self.ROLE_MANAGER, self.ROLE_ACCOUNTS_STAFF)
 
     @property
     def can_view_reports(self):
-        return self.is_super_admin or self.role in (self.ROLE_MANAGER, self.ROLE_ACCOUNTS_STAFF)
+        return self.is_company_admin or self.role in (self.ROLE_MANAGER, self.ROLE_ACCOUNTS_STAFF)
 
     @property
     def can_view_sensitive_identity(self):
-        """Accounts staff do not need access to raw passport/Aadhaar/PAN numbers or ID docs."""
-        return self.is_super_admin or self.role in (self.ROLE_MANAGER, self.ROLE_BOOKING_STAFF)
+        return self.is_company_admin or self.role in (self.ROLE_MANAGER, self.ROLE_BOOKING_STAFF)
 
     @property
     def can_upload_identity_docs(self):
-        return self.is_super_admin or self.role in (self.ROLE_MANAGER, self.ROLE_BOOKING_STAFF)
+        return self.is_company_admin or self.role in (self.ROLE_MANAGER, self.ROLE_BOOKING_STAFF)
 
     def can_access_document_type(self, doc_type):
-        """Enforce document-level authorization."""
         if self.can_view_sensitive_identity:
             return True
-        # Accounts staff can access payment receipts and identification photo only
         if self.is_accounts_staff:
             return doc_type in ('PAYMENT_RECEIPT', 'PHOTO')
+        if self.is_operations_staff:
+            return doc_type in ('VACCINATION', 'PHOTO')
         return False
 
 
 class CompanySettings(models.Model):
-    """Singleton configuration for company details printed on receipts and reports."""
+    """White-label company branding, details, invoice/receipt, and system settings per tenant."""
 
-    company_name = models.CharField(max_length=150, default='Al-Muqaddas Tours & Travels')
-    tagline = models.CharField(
-        max_length=200,
-        default='Registered with Saudi & Indian Governments • Since 1991',
-    )
-    office_address = models.TextField(
-        default='Head Office, Mumbai, Maharashtra, India',
-        blank=True,
-    )
-    contact_phone = models.CharField(max_length=50, default='+91 22 0000 0000', blank=True)
-    contact_email = models.EmailField(default='info@almuqaddastours.com', blank=True)
+    # A. Company Branding
+    company_name = models.CharField(max_length=150, default='Travel Agency CRM')
+    short_name = models.CharField(max_length=60, default='Agency CRM', blank=True)
+    tagline = models.CharField(max_length=200, default='Pilgrimage & Travel Management Portal', blank=True)
+    logo = models.ImageField(upload_to=brand_upload_path, blank=True, null=True)
+    favicon = models.ImageField(upload_to=brand_upload_path, blank=True, null=True)
+    login_logo = models.ImageField(upload_to=brand_upload_path, blank=True, null=True)
+    login_branding_text = models.CharField(max_length=200, default='Authorized Staff Portal', blank=True)
+    primary_color = models.CharField(max_length=20, default='#0F3D7A')
+    secondary_color = models.CharField(max_length=20, default='#1E293B')
+    website = models.URLField(blank=True)
+
+    # B. Company Details
+    registered_company_name = models.CharField(max_length=180, blank=True)
+    office_address = models.TextField(default='Head Office', blank=True)
+    city = models.CharField(max_length=100, blank=True)
+    state = models.CharField(max_length=100, blank=True)
+    country = models.CharField(max_length=100, default='India', blank=True)
+    pin_code = models.CharField(max_length=20, blank=True)
+    contact_phone = models.CharField(max_length=50, blank=True)
+    alternate_phone = models.CharField(max_length=50, blank=True)
+    contact_email = models.EmailField(blank=True)
+    official_email = models.EmailField(blank=True)
+    support_email = models.EmailField(blank=True)
     gst_or_reg_no = models.CharField(max_length=100, blank=True)
-    bank_details = models.TextField(
-        blank=True,
-        help_text='Optional bank account / UPI details printed on payment acknowledgements.',
-    )
+    registration_number = models.CharField(max_length=100, blank=True)
+
+    # C. Document & Invoice Settings
+    invoice_logo = models.ImageField(upload_to=brand_upload_path, blank=True, null=True)
+    receipt_logo = models.ImageField(upload_to=brand_upload_path, blank=True, null=True)
+    invoice_header = models.CharField(max_length=200, default='TAX INVOICE / BOOKING CONFIRMATION', blank=True)
+    receipt_header = models.CharField(max_length=200, default='PAYMENT ACKNOWLEDGEMENT RECEIPT', blank=True)
+    authorized_company_details = models.TextField(blank=True)
+    bank_details = models.TextField(blank=True)
     receipt_footer_note = models.CharField(
         max_length=255,
-        default='This is a computer-generated payment acknowledgement from Al-Muqaddas Tours & Travels.',
+        default='This is a computer-generated payment acknowledgement.',
+        blank=True,
     )
+    pdf_branding_note = models.CharField(max_length=255, blank=True)
+
+    # D. System Settings
+    default_currency = models.CharField(max_length=10, default='₹')
+    date_format = models.CharField(max_length=30, default='d-M-Y')
+    time_zone = models.CharField(max_length=60, default='Asia/Kolkata')
+    financial_year = models.CharField(max_length=20, default='2026-2027')
+    default_country = models.CharField(max_length=100, default='India')
+    max_upload_mb = models.PositiveIntegerField(default=5)
+
     updated_at = models.DateTimeField(auto_now=True)
 
     class Meta:

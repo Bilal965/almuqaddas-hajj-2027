@@ -1,0 +1,563 @@
+{% extends 'base.html' %}
+{% load crm_filters %}
+{% block title %}{{ haji.display_name }} — {{ crm_company_name }}{% endblock %}
+{% block page_heading %}Haji Profile — {{ haji.formatted_serial }}{% endblock %}
+
+{% block content %}
+<!-- PROFILE HEADER -->
+<div class="md3-card mb-4">
+  <div class="md3-card-body">
+    <div class="d-flex flex-column flex-lg-row align-items-lg-center justify-content-between gap-3">
+      <div class="d-flex align-items-center gap-3">
+        {% if haji.photo %}
+        <img src="{% url 'documents:haji_photo' haji.pk %}" alt="{{ haji.display_name }}" class="profile-hero-photo">
+        {% else %}
+        <div class="profile-hero-fallback">{{ haji.initials }}</div>
+        {% endif %}
+        <div>
+          <div class="d-flex align-items-center flex-wrap gap-2 mb-1">
+            <span class="md3-badge badge-neutral tabular-nums">{{ haji.formatted_serial }}</span>
+            {% if primary_booking %}
+            <span class="md3-badge {{ primary_booking.status_badge_class }}">{{ primary_booking.get_payment_status_display }}</span>
+            {% endif %}
+            {% if request.user.can_view_sensitive_identity %}
+            <span class="md3-badge {{ haji.passport_status_info.badge_class }}">{{ haji.passport_status_info.label }}</span>
+            {% endif %}
+          </div>
+          <h2 class="h4 fw-bold mb-1">{{ haji.display_name }}</h2>
+          <div class="d-flex flex-wrap gap-3 text-muted small">
+            <span>
+              <strong>Passport:</strong>
+              <span class="tabular-nums">
+                {% if request.user.can_view_sensitive_identity %}{{ haji.passport_number|default:"Not Provided" }}{% else %}{{ haji.masked_passport }}{% endif %}
+              </span>
+            </span>
+            {% if primary_booking %}
+            <span><strong>Package:</strong> {{ primary_booking.package_name_snapshot }}</span>
+            <span><strong>Booking Date:</strong> {{ primary_booking.booking_date|date:"d-M-Y" }}</span>
+            {% endif %}
+          </div>
+        </div>
+      </div>
+
+      <div class="d-flex flex-wrap gap-2 no-print">
+        {% if request.user.can_manage_payments and primary_booking %}
+        <a href="{% url 'payments:add' %}?haji={{ haji.pk }}" class="md3-btn md3-btn-primary">
+          <span class="material-symbols-outlined" style="font-size: 18px;">add_card</span>
+          <span>Add Payment</span>
+        </a>
+        {% endif %}
+        {% if request.user.can_manage_hajis %}
+        <a href="{% url 'hajis:edit' haji.pk %}" class="md3-btn md3-btn-tonal">
+          <span class="material-symbols-outlined" style="font-size: 18px;">edit</span>
+          <span>Edit Profile</span>
+        </a>
+        {% endif %}
+        <a href="{% url 'hajis:profile_pdf' haji.pk %}" target="_blank" class="md3-btn md3-btn-outlined">
+          <span class="material-symbols-outlined" style="font-size: 18px;">picture_as_pdf</span>
+          <span>Export PDF</span>
+        </a>
+        <a href="{% url 'hajis:print' haji.pk %}" target="_blank" class="md3-btn md3-btn-outlined">
+          <span class="material-symbols-outlined" style="font-size: 18px;">print</span>
+          <span>Print</span>
+        </a>
+        {% if request.user.can_delete_hajis %}
+        <form method="post" action="{% url 'hajis:delete' haji.pk %}" onsubmit="return confirm('Archive this Haji record? Payment history will remain preserved.');">
+          {% csrf_token %}
+          <button type="submit" class="md3-btn md3-btn-danger-outlined">
+            <span class="material-symbols-outlined" style="font-size: 18px;">delete</span>
+            <span>Archive</span>
+          </button>
+        </form>
+        {% endif %}
+      </div>
+    </div>
+  </div>
+</div>
+
+<!-- 7 MATERIAL DESIGN PROFILE CARDS -->
+<div class="row g-4 mb-4">
+  <!-- Card 1: Personal Information -->
+  <div class="col-12 col-lg-6">
+    <div class="md3-card h-100">
+      <div class="md3-card-header">
+        <h3 class="md3-card-title">
+          <span class="material-symbols-outlined">person</span>
+          <span>Card 1: Personal Information</span>
+        </h3>
+      </div>
+      <div class="md3-card-body">
+        <div class="row g-3 small">
+          <div class="col-6">
+            <div class="text-muted">Full Name</div>
+            <div class="fw-semibold fs-6">{{ haji.display_name }}</div>
+          </div>
+          <div class="col-6">
+            <div class="text-muted">Serial Number</div>
+            <div class="fw-semibold tabular-nums">{{ haji.formatted_serial }}</div>
+          </div>
+          <div class="col-6">
+            <div class="text-muted">Date of Birth</div>
+            <div class="fw-semibold tabular-nums">
+              {% if request.user.can_view_sensitive_identity %}{{ haji.date_of_birth|date:"d-M-Y"|default:"—" }}{% else %}<span class="text-muted fst-italic">Restricted</span>{% endif %}
+            </div>
+          </div>
+          <div class="col-6">
+            <div class="text-muted">Place of Birth</div>
+            <div class="fw-semibold">
+              {% if request.user.can_view_sensitive_identity %}{{ haji.place_of_birth|default:"—" }}{% else %}<span class="text-muted fst-italic">Restricted</span>{% endif %}
+            </div>
+          </div>
+          <div class="col-6">
+            <div class="text-muted">Contact Number</div>
+            <div class="fw-semibold tabular-nums">{{ haji.contact_number }}</div>
+          </div>
+          <div class="col-6">
+            <div class="text-muted">Emergency Contact</div>
+            <div class="fw-semibold tabular-nums">{{ haji.emergency_contact_number|default:"—" }}</div>
+          </div>
+          <div class="col-6">
+            <div class="text-muted">PAN Number</div>
+            <div class="fw-semibold tabular-nums">{% if request.user.can_view_sensitive_identity %}{{ haji.pan_number|default:"—" }}{% else %}{{ haji.masked_pan }}{% endif %}</div>
+          </div>
+          <div class="col-6">
+            <div class="text-muted">Aadhaar Number</div>
+            <div class="fw-semibold tabular-nums">{{ haji.masked_aadhaar }}</div>
+          </div>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <!-- Card 2: Address Information -->
+  <div class="col-12 col-lg-6">
+    <div class="md3-card h-100">
+      <div class="md3-card-header">
+        <h3 class="md3-card-title">
+          <span class="material-symbols-outlined">home_pin</span>
+          <span>Card 2: Address Information</span>
+        </h3>
+      </div>
+      <div class="md3-card-body">
+        {% if request.user.can_view_sensitive_identity %}
+        <div class="row g-2 small mb-3">
+          <div class="col-6"><span class="text-muted d-block">House Number / Name</span><strong>{{ haji.house_number|default:"—" }}</strong></div>
+          <div class="col-6"><span class="text-muted d-block">Floor Number</span><strong>{{ haji.floor_number|default:"—" }}</strong></div>
+          <div class="col-12"><span class="text-muted d-block">Street / Building</span><strong>{{ haji.street_building|default:"—" }}</strong></div>
+          <div class="col-6"><span class="text-muted d-block">Area / Locality</span><strong>{{ haji.area_locality|default:"—" }}</strong></div>
+          <div class="col-6"><span class="text-muted d-block">City</span><strong>{{ haji.city|default:"—" }}</strong></div>
+          <div class="col-4"><span class="text-muted d-block">State</span><strong>{{ haji.state|default:"—" }}</strong></div>
+          <div class="col-4"><span class="text-muted d-block">PIN Code</span><strong class="tabular-nums">{{ haji.pin_code|default:"—" }}</strong></div>
+          <div class="col-4"><span class="text-muted d-block">Country</span><strong>{{ haji.country|default:"—" }}</strong></div>
+        </div>
+        <div class="p-2 rounded-3 border small" style="background: var(--md-sys-color-surface-container); white-space: pre-line;">
+          <span class="text-muted d-block" style="font-size: 11px;">Formatted Postal Address</span>
+          <strong>{{ haji.formatted_address }}</strong>
+        </div>
+        {% else %}
+        <p class="text-muted small fst-italic mb-0">Residential address details are restricted for this role.</p>
+        {% endif %}
+      </div>
+    </div>
+  </div>
+
+  <!-- Card 3: Passport Information -->
+  <div class="col-12 col-lg-6">
+    <div class="md3-card h-100">
+      <div class="md3-card-header">
+        <h3 class="md3-card-title">
+          <span class="material-symbols-outlined">verified_user</span>
+          <span>Card 3: Passport Information</span>
+        </h3>
+        {% if request.user.can_view_sensitive_identity %}
+        <span class="md3-badge {{ haji.passport_status_info.badge_class }}">{{ haji.passport_status_info.label }}</span>
+        {% endif %}
+      </div>
+      <div class="md3-card-body">
+        {% if request.user.can_view_sensitive_identity %}
+          {% if haji.passport_status_info.code in 'EXPIRED,EXPIRING_3M' %}
+          <div class="alert alert-danger py-2 px-3 small rounded-3 mb-3">{{ haji.passport_status_info.label }} ({{ haji.passport_expiry_date|date:"d-M-Y"|default:"N/A" }}).</div>
+          {% elif haji.passport_status_info.code == 'EXPIRING_6M' %}
+          <div class="alert alert-warning py-2 px-3 small rounded-3 mb-3">{{ haji.passport_status_info.label }} ({{ haji.passport_expiry_date|date:"d-M-Y" }}).</div>
+          {% endif %}
+          <div class="row g-3 small mb-3">
+            <div class="col-6"><div class="text-muted">Passport Number</div><div class="fw-bold fs-6 tabular-nums">{{ haji.passport_number|default:"—" }}</div></div>
+            <div class="col-6"><div class="text-muted">Place of Issue</div><div class="fw-semibold">{{ haji.passport_issue_place|default:"—" }}</div></div>
+            <div class="col-6"><div class="text-muted">Issue Date</div><div class="fw-semibold tabular-nums">{{ haji.passport_issue_date|date:"d-M-Y"|default:"—" }}</div></div>
+            <div class="col-6"><div class="text-muted">Expiry Date</div><div class="fw-bold tabular-nums">{{ haji.passport_expiry_date|date:"d-M-Y"|default:"—" }}</div></div>
+          </div>
+          <div class="pt-2 border-top">
+            <div class="text-muted small mb-2">Passport Upload</div>
+            {% for doc in documents %}
+              {% if doc.document_type == 'PASSPORT' %}
+              <div class="d-flex align-items-center justify-content-between gap-2 p-2 rounded-3 border mb-2" style="background: var(--md-sys-color-surface-container);">
+                <span class="small fw-semibold text-truncate">{{ doc.original_filename }}</span>
+                <div class="d-flex gap-1">
+                  <a href="{% url 'documents:serve_document' doc.pk %}" target="_blank" class="md3-btn md3-btn-sm md3-btn-outlined">Preview</a>
+                  <a href="{% url 'documents:serve_document' doc.pk %}?download=1" class="md3-btn md3-btn-sm md3-btn-tonal">Download</a>
+                </div>
+              </div>
+              {% endif %}
+            {% endfor %}
+          </div>
+        {% else %}
+          <div class="small"><strong>Passport (Masked):</strong> <span class="tabular-nums">{{ haji.masked_passport }}</span></div>
+        {% endif %}
+      </div>
+    </div>
+  </div>
+
+  <!-- Card 4: Travel Information -->
+  <div class="col-12 col-lg-6">
+    <div class="md3-card h-100">
+      <div class="md3-card-header">
+        <h3 class="md3-card-title">
+          <span class="material-symbols-outlined">flight_takeoff</span>
+          <span>Card 4: Travel Information</span>
+        </h3>
+        <span class="md3-badge badge-overpaid">Tentative</span>
+      </div>
+      <div class="md3-card-body">
+        <div class="row g-3 small mb-3">
+          <div class="col-6"><div class="text-muted">Departure Place</div><div class="fw-semibold fs-6">{{ haji.departure_place|default:"—" }}</div></div>
+          <div class="col-6"><div class="text-muted">Arrival Place</div><div class="fw-semibold fs-6">{{ haji.arrival_place|default:"—" }}</div></div>
+          <div class="col-6"><div class="text-muted">Tentative Departure Date</div><div class="fw-bold tabular-nums">{{ haji.tentative_departure_date|date:"d-M-Y"|default:"—" }}</div></div>
+          <div class="col-6"><div class="text-muted">Tentative Arrival Date</div><div class="fw-bold tabular-nums">{{ haji.tentative_arrival_date|date:"d-M-Y"|default:"—" }}</div></div>
+        </div>
+        {% if request.user.can_manage_operations %}
+        <div class="pt-2 border-top no-print">
+          <button class="md3-btn md3-btn-sm md3-btn-tonal" type="button" data-bs-toggle="collapse" data-bs-target="#travelUpdateCollapse">
+            Update Tentative Travel Schedule
+          </button>
+          <div class="collapse mt-3" id="travelUpdateCollapse">
+            <form method="post" action="{% url 'hajis:travel_update' haji.pk %}" class="p-3 rounded-3 border" style="background: var(--md-sys-color-surface-container);">
+              {% csrf_token %}
+              <div class="row g-2">
+                <div class="col-6"><label class="md3-field-label">Departure Place</label>{{ travel_form.departure_place }}</div>
+                <div class="col-6"><label class="md3-field-label">Arrival Place</label>{{ travel_form.arrival_place }}</div>
+                <div class="col-6"><label class="md3-field-label">Tentative Departure</label>{{ travel_form.tentative_departure_date }}</div>
+                <div class="col-6"><label class="md3-field-label">Tentative Arrival</label>{{ travel_form.tentative_arrival_date }}</div>
+              </div>
+              <div class="mt-2 text-end"><button type="submit" class="md3-btn md3-btn-sm md3-btn-primary">Save Schedule</button></div>
+            </form>
+          </div>
+        </div>
+        {% endif %}
+      </div>
+    </div>
+  </div>
+
+  <!-- Card 5: Document Verification -->
+  <div class="col-12 col-lg-6">
+    <div class="md3-card h-100">
+      <div class="md3-card-header">
+        <h3 class="md3-card-title">
+          <span class="material-symbols-outlined">fact_check</span>
+          <span>Card 5: Document Verification</span>
+        </h3>
+      </div>
+      <div class="md3-card-body">
+        <div class="row g-3 small mb-3">
+          <div class="col-6">
+            <div class="text-muted mb-1">Aadhaar Linked Status</div>
+            <span class="md3-badge {{ haji.aadhaar_badge_class }}">{{ haji.get_aadhaar_linked_status_display }}</span>
+          </div>
+          <div class="col-6">
+            <div class="text-muted mb-1">PAN Linked Status</div>
+            <span class="md3-badge {{ haji.pan_badge_class }}">{{ haji.get_pan_linked_status_display }}</span>
+          </div>
+          <div class="col-6">
+            <div class="text-muted mb-1">Vaccination Status</div>
+            {% if haji.is_vaccinated %}
+            <span class="md3-badge badge-paid">Vaccinated</span>
+            {% else %}
+            <span class="md3-badge badge-partial">Pending / Not Vaccinated</span>
+            {% endif %}
+          </div>
+          <div class="col-6">
+            <div class="text-muted">Vaccination Date</div>
+            <div class="fw-semibold tabular-nums">{{ haji.vaccination_date|date:"d-M-Y"|default:"—" }}</div>
+          </div>
+          {% if haji.vaccination_remarks %}
+          <div class="col-12"><span class="text-muted">Remarks:</span> {{ haji.vaccination_remarks }}</div>
+          {% endif %}
+        </div>
+
+        {% for doc in documents %}
+          {% if doc.document_type == 'VACCINATION' %}
+          <div class="d-flex align-items-center justify-content-between gap-2 p-2 rounded-3 border mb-2" style="background: var(--md-sys-color-surface-container);">
+            <span class="small fw-semibold text-truncate">{{ doc.original_filename }}</span>
+            <div class="d-flex gap-1">
+              <a href="{% url 'documents:serve_document' doc.pk %}" target="_blank" class="md3-btn md3-btn-sm md3-btn-outlined">Preview</a>
+              <a href="{% url 'documents:serve_document' doc.pk %}?download=1" class="md3-btn md3-btn-sm md3-btn-tonal">Download</a>
+            </div>
+          </div>
+          {% endif %}
+        {% endfor %}
+      </div>
+    </div>
+  </div>
+
+  <!-- Card 6: Welcome Kit -->
+  <div class="col-12 col-lg-6">
+    <div class="md3-card h-100">
+      <div class="md3-card-header">
+        <h3 class="md3-card-title">
+          <span class="material-symbols-outlined">card_giftcard</span>
+          <span>Card 6: Welcome Kit</span>
+        </h3>
+        {% if haji.welcome_kit_received %}
+        <span class="md3-badge badge-paid">Received</span>
+        {% else %}
+        <span class="md3-badge badge-partial">Pending</span>
+        {% endif %}
+      </div>
+      <div class="md3-card-body">
+        <div class="row g-3 small mb-3">
+          <div class="col-4"><div class="text-muted">Welcome Kit Received</div><div class="fw-bold">{{ haji.welcome_kit_received|yesno:"Yes,No" }}</div></div>
+          <div class="col-4"><div class="text-muted">Received Date</div><div class="fw-semibold tabular-nums">{{ haji.welcome_kit_date|date:"d-M-Y"|default:"—" }}</div></div>
+          <div class="col-4"><div class="text-muted">Handed Over By</div><div class="fw-semibold">{{ haji.welcome_kit_handed_by|default:"—" }}</div></div>
+          {% if haji.welcome_kit_remarks %}
+          <div class="col-12"><span class="text-muted">Remarks:</span> {{ haji.welcome_kit_remarks }}</div>
+          {% endif %}
+        </div>
+
+        {% if request.user.can_manage_operations %}
+        <div class="pt-2 border-top no-print">
+          <button class="md3-btn md3-btn-sm md3-btn-tonal" type="button" data-bs-toggle="collapse" data-bs-target="#checklistUpdateCollapse">
+            Update Verification &amp; Welcome Kit Checklist
+          </button>
+          <div class="collapse mt-3" id="checklistUpdateCollapse">
+            <form method="post" action="{% url 'hajis:checklist_update' haji.pk %}" enctype="multipart/form-data" class="p-3 rounded-3 border" style="background: var(--md-sys-color-surface-container);">
+              {% csrf_token %}
+              <div class="row g-2">
+                <div class="col-6"><label class="md3-field-label">Aadhaar Linked</label>{{ checklist_form.aadhaar_linked_status }}</div>
+                <div class="col-6"><label class="md3-field-label">PAN Linked</label>{{ checklist_form.pan_linked_status }}</div>
+                <div class="col-12 pt-2">
+                  <label class="d-flex align-items-center gap-2 small fw-semibold">{{ checklist_form.is_vaccinated }} <span>Is Haji Vaccinated?</span></label>
+                </div>
+                <div class="col-6"><label class="md3-field-label">Vaccination Date</label>{{ checklist_form.vaccination_date }}</div>
+                <div class="col-6"><label class="md3-field-label">Vaccination Certificate</label>{{ checklist_form.vaccination_certificate }}</div>
+                <div class="col-12"><label class="md3-field-label">Vaccination Remarks</label>{{ checklist_form.vaccination_remarks }}</div>
+                <div class="col-12 pt-2">
+                  <label class="d-flex align-items-center gap-2 small fw-semibold">{{ checklist_form.welcome_kit_received }} <span>Welcome Kit Received?</span></label>
+                </div>
+                <div class="col-6"><label class="md3-field-label">Received Date</label>{{ checklist_form.welcome_kit_date }}</div>
+                <div class="col-6"><label class="md3-field-label">Handed Over By</label>{{ checklist_form.welcome_kit_handed_by }}</div>
+                <div class="col-12"><label class="md3-field-label">Welcome Kit Remarks</label>{{ checklist_form.welcome_kit_remarks }}</div>
+              </div>
+              <div class="mt-3 text-end"><button type="submit" class="md3-btn md3-btn-sm md3-btn-primary">Save Checklist</button></div>
+            </form>
+          </div>
+        </div>
+        {% endif %}
+      </div>
+    </div>
+  </div>
+</div>
+
+<!-- Agent Information Card -->
+<div class="md3-card mb-4">
+  <div class="md3-card-header">
+    <h3 class="md3-card-title">
+      <span class="material-symbols-outlined">support_agent</span>
+      <span>Agent Information</span>
+    </h3>
+    {% if assigned_agent %}
+      {% if assigned_agent.is_active %}
+      <span class="md3-badge badge-paid">Active Agent</span>
+      {% else %}
+      <span class="md3-badge badge-neutral">Inactive Agent (Preserved)</span>
+      {% endif %}
+    {% else %}
+    <span class="md3-badge badge-neutral">Unassigned</span>
+    {% endif %}
+  </div>
+  <div class="md3-card-body">
+    {% if assigned_agent %}
+    <div class="row g-3 small align-items-center">
+      <div class="col-6 col-md-3">
+        <div class="text-muted">Agent Name</div>
+        <div class="fw-bold fs-6">
+          <a href="{% url 'agents:detail' assigned_agent.pk %}" class="text-decoration-none">
+            {{ assigned_agent.name }}
+          </a>
+        </div>
+      </div>
+      <div class="col-6 col-md-2">
+        <div class="text-muted">Agent ID</div>
+        <div class="fw-semibold tabular-nums">{{ assigned_agent.agent_id }}</div>
+      </div>
+      <div class="col-6 col-md-3">
+        <div class="text-muted">Agent Contact Number</div>
+        <div class="fw-semibold tabular-nums">{{ assigned_agent.contact_number }}</div>
+      </div>
+      <div class="col-6 col-md-2">
+        <div class="text-muted">Agency / Office</div>
+        <div class="fw-semibold">{{ assigned_agent.agency_name|default:"—" }}</div>
+      </div>
+      <div class="col-12 col-md-2">
+        <div class="text-muted">Assigned Date</div>
+        <div class="fw-semibold tabular-nums">
+          {% if primary_booking and primary_booking.agent_assigned_at %}
+            {{ primary_booking.agent_assigned_at|date:"d-M-Y" }}
+          {% elif primary_booking %}
+            {{ primary_booking.booking_date|date:"d-M-Y" }}
+          {% else %}—{% endif %}
+        </div>
+      </div>
+    </div>
+    {% else %}
+    <div class="d-flex justify-content-between align-items-center flex-wrap gap-2 small">
+      <span class="text-muted">No agent is assigned to this Haji's active booking yet.</span>
+      {% if request.user.can_manage_hajis %}
+      <a href="{% url 'hajis:edit' haji.pk %}" class="md3-btn md3-btn-sm md3-btn-tonal">Assign Agent</a>
+      {% endif %}
+    </div>
+    {% endif %}
+  </div>
+</div>
+
+<!-- Card 7: Booking & Financial Information -->
+<div class="md3-card mb-4">
+  <div class="md3-card-header">
+    <h3 class="md3-card-title">
+      <span class="material-symbols-outlined">account_balance_wallet</span>
+      <span>Card 7: Booking &amp; Financial Information</span>
+    </h3>
+    <div class="d-flex gap-2 no-print">
+      {% if request.user.can_manage_hajis %}
+      <a href="{% url 'bookings:create' haji.pk %}" class="md3-btn md3-btn-sm md3-btn-outlined">+ Add Booking</a>
+      {% endif %}
+      {% if request.user.can_manage_payments and primary_booking %}
+      <a href="{% url 'payments:add' %}?haji={{ haji.pk }}" class="md3-btn md3-btn-sm md3-btn-tonal">Record Payment</a>
+      {% endif %}
+    </div>
+  </div>
+  <div class="md3-card-body">
+    <div class="row g-3 mb-4">
+      <div class="col-12 col-md-4">
+        <div class="stat-card">
+          <div><div class="stat-label">Agreement Amount</div><div class="stat-value tabular-nums">{{ total_agreement|inr }}</div></div>
+          <div class="stat-icon stat-icon-primary"><span class="material-symbols-outlined">assignment</span></div>
+        </div>
+      </div>
+      <div class="col-12 col-md-4">
+        <div class="stat-card">
+          <div><div class="stat-label">Total Paid</div><div class="stat-value tabular-nums text-success">{{ total_paid|inr }}</div></div>
+          <div class="stat-icon stat-icon-success"><span class="material-symbols-outlined">check_circle</span></div>
+        </div>
+      </div>
+      <div class="col-12 col-md-4">
+        <div class="stat-card">
+          <div><div class="stat-label">Pending Amount</div><div class="stat-value tabular-nums {% if total_pending > 0 %}text-danger{% else %}text-success{% endif %}">{{ total_pending|inr }}</div></div>
+          <div class="stat-icon {% if total_pending > 0 %}stat-icon-danger{% else %}stat-icon-success{% endif %}"><span class="material-symbols-outlined">pending_actions</span></div>
+        </div>
+      </div>
+    </div>
+
+    {% for b in bookings %}
+    <div class="p-3 rounded-3 border mb-3" style="background: var(--md-sys-color-surface-container);">
+      <div class="d-flex justify-content-between align-items-center flex-wrap gap-2">
+        <div>
+          <strong>{{ b.package_name_snapshot }}</strong> • {{ b.room_sharing }} • Booked {{ b.booking_date|date:"d-M-Y" }}
+          <div class="small text-muted">Rate: {{ b.package_rate_snapshot|inr }} | Agreed: {{ b.agreement_amount|inr }}</div>
+        </div>
+        <div class="d-flex align-items-center gap-2">
+          <span class="md3-badge {{ b.status_badge_class }}">{{ b.get_payment_status_display }}</span>
+          {% if request.user.can_manage_hajis %}
+          <a href="{% url 'bookings:edit' b.pk %}" class="md3-btn md3-btn-sm md3-btn-outlined">Edit</a>
+          {% endif %}
+        </div>
+      </div>
+    </div>
+    {% endfor %}
+
+    <div class="table-responsive">
+      <table class="md3-table">
+        <thead>
+          <tr><th>SR NO</th><th>Date</th><th>Mode</th><th>Reference / UTR</th><th>Package</th><th class="text-end">Amount</th><th>Status</th><th class="text-end no-print">Actions</th></tr>
+        </thead>
+        <tbody>
+          {% for txn in transactions %}
+          <tr class="{% if txn.is_reversed %}row-reversed{% endif %}">
+            <td class="tabular-nums fw-semibold">#{{ txn.sr_no }}</td>
+            <td class="tabular-nums">{{ txn.transaction_date|date:"d-M-Y" }}</td>
+            <td>{{ txn.payment_mode }}</td>
+            <td class="tabular-nums">{{ txn.reference_no|default:"—" }}</td>
+            <td>{{ txn.booking.package_name_snapshot }}</td>
+            <td class="text-end tabular-nums fw-bold">{{ txn.amount|inr }}</td>
+            <td>{% if txn.is_reversed %}<span class="md3-badge badge-unpaid">Reversed</span>{% else %}<span class="md3-badge badge-paid">Completed</span>{% endif %}</td>
+            <td class="text-end no-print">
+              <div class="d-inline-flex gap-1">
+                <a href="{% url 'payments:receipt' txn.pk %}" class="md3-btn md3-btn-sm md3-btn-outlined">Receipt</a>
+                {% if request.user.can_manage_payments and not txn.is_reversed %}
+                <a href="{% url 'payments:edit' txn.pk %}" class="md3-btn md3-btn-sm md3-btn-outlined">Edit</a>
+                <a href="{% url 'payments:reverse' txn.pk %}" class="md3-btn md3-btn-sm md3-btn-danger-outlined">Reverse</a>
+                {% endif %}
+              </div>
+            </td>
+          </tr>
+          {% empty %}
+          <tr><td colspan="8" class="text-center py-4 text-muted">No payments recorded yet.</td></tr>
+          {% endfor %}
+        </tbody>
+      </table>
+    </div>
+  </div>
+</div>
+
+<!-- SECURE DOCUMENTS VAULT -->
+<div class="md3-card">
+  <div class="md3-card-header">
+    <h3 class="md3-card-title"><span class="material-symbols-outlined">folder_shared</span><span>Documents &amp; Attachments</span></h3>
+  </div>
+  <div class="md3-card-body">
+    <div class="row g-4">
+      <div class="col-12 col-lg-7">
+        {% if documents %}
+        <div class="list-group list-group-flush">
+          {% for doc in documents %}
+          <div class="list-group-item px-0 py-3 d-flex justify-content-between align-items-center flex-wrap gap-2">
+            <div class="d-flex align-items-center gap-3 min-w-0">
+              <span class="material-symbols-outlined text-primary">{% if doc.is_pdf %}picture_as_pdf{% else %}image{% endif %}</span>
+              <div class="min-w-0">
+                <div class="fw-semibold text-truncate">{{ doc.display_title }}</div>
+                <div class="text-muted small text-truncate">{{ doc.get_document_type_display }} • {{ doc.original_filename }} ({{ doc.file_size|filesize_kb }})</div>
+              </div>
+            </div>
+            <div class="d-flex gap-2">
+              <a href="{% url 'documents:serve_document' doc.pk %}" target="_blank" class="md3-btn md3-btn-sm md3-btn-outlined">Preview</a>
+              <a href="{% url 'documents:serve_document' doc.pk %}?download=1" class="md3-btn md3-btn-sm md3-btn-tonal">Download</a>
+              {% if request.user.can_manage_hajis %}
+              <form method="post" action="{% url 'documents:delete_document' doc.pk %}" onsubmit="return confirm('Delete this document permanently?');">
+                {% csrf_token %}
+                <button type="submit" class="md3-btn md3-btn-sm md3-btn-danger-outlined">Delete</button>
+              </form>
+              {% endif %}
+            </div>
+          </div>
+          {% endfor %}
+        </div>
+        {% else %}
+        <p class="text-muted small mb-0">No accessible documents uploaded for this Haji yet.</p>
+        {% endif %}
+      </div>
+      {% if request.user.can_upload_identity_docs or request.user.can_manage_payments %}
+      <div class="col-12 col-lg-5">
+        <div class="p-3 rounded-3 border" style="background: var(--md-sys-color-surface-container);">
+          <h4 class="h6 fw-bold mb-3">Upload New Document</h4>
+          <form method="post" action="{% url 'documents:upload_document' haji.pk %}" enctype="multipart/form-data">
+            {% csrf_token %}
+            <div class="mb-2"><label class="md3-field-label">Document Type</label>{{ doc_form.document_type }}</div>
+            <div class="mb-2"><label class="md3-field-label">Title / Description</label>{{ doc_form.title }}</div>
+            <div class="mb-3"><label class="md3-field-label">Select File (Max 5 MB)</label>{{ doc_form.file }}</div>
+            <button type="submit" class="md3-btn md3-btn-primary w-100">Upload Securely</button>
+          </form>
+        </div>
+      </div>
+      {% endif %}
+    </div>
+  </div>
+</div>
+{% endblock %}

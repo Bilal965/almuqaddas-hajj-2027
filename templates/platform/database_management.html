@@ -1,0 +1,32 @@
+{% extends 'platform/base.html' %}
+{% block title %}Database Management{% endblock %}
+{% block page_heading %}Isolated Tenant Database Management{% endblock %}
+{% block content %}
+<div class="md3-card overflow-hidden">
+  <div class="table-responsive">
+    <table class="md3-table">
+      <thead><tr><th>Company</th><th>DB Alias</th><th>Engine</th><th>DB Name</th><th>Host / Port</th><th>Active</th><th class="text-end">Action</th></tr></thead>
+      <tbody>
+        {% for cfg in configs %}
+        <tr>
+          <td class="fw-semibold">{{ cfg.company.name }}</td>
+          <td><code>{{ cfg.db_alias }}</code></td>
+          <td>{{ cfg.get_db_engine_display }}</td>
+          <td><code>{{ cfg.db_name }}</code></td>
+          <td class="tabular-nums small">{% if cfg.db_engine == 'postgresql' %}{{ cfg.db_host }}:{{ cfg.db_port }}{% else %}Local File{% endif %}</td>
+          <td>{% if cfg.is_active %}<span class="md3-badge badge-paid">Active</span>{% else %}<span class="md3-badge badge-unpaid">Disabled</span>{% endif %}</td>
+          <td class="text-end">
+            <form method="post" action="{% url 'platform_admin:database_migrate' cfg.company_id %}">
+              {% csrf_token %}
+              <button type="submit" class="md3-btn md3-btn-sm md3-btn-tonal">Run Tenant Migrations</button>
+            </form>
+          </td>
+        </tr>
+        {% empty %}
+        <tr><td colspan="7" class="text-center py-4 text-muted">No tenant databases configured.</td></tr>
+        {% endfor %}
+      </tbody>
+    </table>
+  </div>
+</div>
+{% endblock %}

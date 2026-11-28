@@ -1,0 +1,57 @@
+{% extends 'platform/base.html' %}
+{% load crm_filters %}
+{% block title %}Backup Management{% endblock %}
+{% block page_heading %}Per-Tenant Database Backup &amp; Restoration{% endblock %}
+{% block content %}
+<div class="row g-4">
+  <div class="col-12 col-lg-4">
+    <div class="md3-card">
+      <div class="md3-card-header"><h2 class="md3-card-title">Trigger Tenant Backup</h2></div>
+      <div class="md3-card-body">
+        {% for c in companies %}
+        <div class="d-flex justify-content-between align-items-center py-2 border-bottom">
+          <div><div class="fw-semibold small">{{ c.name }}</div><code style="font-size:11px;">{{ c.db_config.db_name }}</code></div>
+          <form method="post" action="{% url 'platform_admin:backup_create' c.pk %}">
+            {% csrf_token %}
+            <button type="submit" class="md3-btn md3-btn-sm md3-btn-tonal">Backup</button>
+          </form>
+        </div>
+        {% empty %}
+        <p class="text-muted small mb-0">No provisioned tenants.</p>
+        {% endfor %}
+      </div>
+    </div>
+  </div>
+  <div class="col-12 col-lg-8">
+    <div class="md3-card overflow-hidden">
+      <div class="md3-card-header"><h2 class="md3-card-title">Backup History</h2></div>
+      <div class="table-responsive">
+        <table class="md3-table">
+          <thead><tr><th>Date</th><th>Company</th><th>Format</th><th>Size</th><th class="text-end">Actions</th></tr></thead>
+          <tbody>
+            {% for b in backups %}
+            <tr>
+              <td class="tabular-nums small">{{ b.created_at|date:"d-M-Y H:i" }}</td>
+              <td class="fw-semibold">{{ b.company.name }}</td>
+              <td><span class="md3-badge badge-neutral">{{ b.backup_type }}</span></td>
+              <td class="tabular-nums small">{{ b.file_size|filesize_kb }}</td>
+              <td class="text-end">
+                <div class="d-inline-flex gap-1">
+                  <a href="{% url 'platform_admin:backup_download' b.pk %}" class="md3-btn md3-btn-sm md3-btn-outlined">Download</a>
+                  <form method="post" action="{% url 'platform_admin:backup_restore' b.pk %}" onsubmit="return confirm('Restore {{ b.company.name }} database from this backup?');">
+                    {% csrf_token %}
+                    <button type="submit" class="md3-btn md3-btn-sm md3-btn-danger-outlined">Restore</button>
+                  </form>
+                </div>
+              </td>
+            </tr>
+            {% empty %}
+            <tr><td colspan="5" class="text-center py-4 text-muted">No backups taken yet.</td></tr>
+            {% endfor %}
+          </tbody>
+        </table>
+      </div>
+    </div>
+  </div>
+</div>
+{% endblock %}

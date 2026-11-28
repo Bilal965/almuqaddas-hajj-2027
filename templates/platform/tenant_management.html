@@ -1,0 +1,26 @@
+{% extends 'platform/base.html' %}
+{% block title %}Tenant Management{% endblock %}
+{% block page_heading %}Tenant Management &amp; Usage Quotas{% endblock %}
+{% block content %}
+<div class="md3-card overflow-hidden">
+  <div class="table-responsive">
+    <table class="md3-table">
+      <thead><tr><th>Company</th><th>Plan</th><th>Users (Used / Max)</th><th>Hajis (Used / Max)</th><th>Storage (MB)</th><th>Status</th></tr></thead>
+      <tbody>
+        {% for r in rows %}
+        <tr>
+          <td><a href="{% url 'platform_admin:company_detail' r.company.pk %}" class="fw-bold text-decoration-none">{{ r.company.name }}</a></td>
+          <td>{% if r.company.subscription %}{{ r.company.subscription.plan.name }}{% else %}—{% endif %}</td>
+          <td class="tabular-nums">{{ r.users }} / {% if r.company.subscription %}{{ r.company.subscription.plan.max_users }}{% else %}∞{% endif %}</td>
+          <td class="tabular-nums">{{ r.hajis }} / {% if r.company.subscription %}{{ r.company.subscription.plan.max_hajis }}{% else %}∞{% endif %}</td>
+          <td class="tabular-nums">{{ r.storage_mb }} / {% if r.company.subscription %}{{ r.company.subscription.plan.storage_limit_mb }}{% else %}∞{% endif %} MB</td>
+          <td><span class="md3-badge {% if r.company.status == 'ACTIVE' %}badge-paid{% else %}badge-unpaid{% endif %}">{{ r.company.get_status_display }}</span></td>
+        </tr>
+        {% empty %}
+        <tr><td colspan="6" class="text-center py-4 text-muted">No tenants found.</td></tr>
+        {% endfor %}
+      </tbody>
+    </table>
+  </div>
+</div>
+{% endblock %}

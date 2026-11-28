@@ -1,0 +1,48 @@
+{% extends 'platform/base.html' %}
+{% block title %}Domain Management{% endblock %}
+{% block page_heading %}Custom Domain &amp; Subdomain Management{% endblock %}
+{% block content %}
+<div class="row g-4">
+  <div class="col-12 col-lg-4">
+    <div class="md3-card">
+      <div class="md3-card-header"><h2 class="md3-card-title">Map New Domain</h2></div>
+      <div class="md3-card-body">
+        <form method="post">
+          {% csrf_token %}
+          <div class="mb-2"><label class="md3-field-label">Company</label>{{ form.company }}</div>
+          <div class="mb-2"><label class="md3-field-label">Hostname</label>{{ form.domain }}{% for e in form.domain.errors %}<div class="md3-error-text">{{ e }}</div>{% endfor %}</div>
+          <div class="mb-2"><label class="md3-field-label">Type</label>{{ form.domain_type }}</div>
+          <div class="mb-2"><label class="d-flex align-items-center gap-2 small">{{ form.is_primary }} <span>Primary Domain</span></label></div>
+          <div class="mb-3"><label class="d-flex align-items-center gap-2 small">{{ form.is_verified }} <span>Mark Verified</span></label></div>
+          <button type="submit" class="md3-btn md3-btn-primary w-100">Register Domain</button>
+        </form>
+      </div>
+    </div>
+  </div>
+  <div class="col-12 col-lg-8">
+    <div class="md3-card overflow-hidden">
+      <div class="table-responsive">
+        <table class="md3-table">
+          <thead><tr><th>Hostname</th><th>Company</th><th>Type</th><th>Verified</th><th class="text-end">Action</th></tr></thead>
+          <tbody>
+            {% for d in domains %}
+            <tr>
+              <td><code>{{ d.domain }}</code> {% if d.is_primary %}<span class="badge bg-primary">Primary</span>{% endif %}</td>
+              <td class="fw-semibold">{{ d.company.name }}</td>
+              <td>{{ d.get_domain_type_display }}</td>
+              <td>{% if d.is_verified %}<span class="md3-badge badge-paid">Verified</span>{% else %}<span class="md3-badge badge-partial">Unverified</span>{% endif %}</td>
+              <td class="text-end">
+                <form method="post" action="{% url 'platform_admin:domain_verify' d.pk %}">
+                  {% csrf_token %}
+                  <button type="submit" class="md3-btn md3-btn-sm md3-btn-outlined">{% if d.is_verified %}Unverify{% else %}Verify{% endif %}</button>
+                </form>
+              </td>
+            </tr>
+            {% endfor %}
+          </tbody>
+        </table>
+      </div>
+    </div>
+  </div>
+</div>
+{% endblock %}

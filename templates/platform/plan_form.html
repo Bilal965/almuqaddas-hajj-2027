@@ -1,0 +1,31 @@
+{% extends 'platform/base.html' %}
+{% block title %}{{ page_title }}{% endblock %}
+{% block page_heading %}{{ page_title }}{% endblock %}
+{% block content %}
+<div class="row justify-content-center"><div class="col-12 col-lg-8">
+  <div class="md3-card">
+    <div class="md3-card-header"><h2 class="md3-card-title">{{ page_title }}</h2></div>
+    <div class="md3-card-body">
+      <form method="post">
+        {% csrf_token %}
+        <div class="row g-3">
+          {% for field in form %}
+          <div class="col-12 {% if field.name not in 'description,modules_csv,is_active' %}col-md-6{% endif %}">
+            {% if field.name == 'is_active' %}
+            <label class="d-flex align-items-center gap-2">{{ field }} <span class="fw-semibold">Plan Active</span></label>
+            {% else %}
+            <label class="md3-field-label">{{ field.label }}</label>{{ field }}
+            {% endif %}
+            {% for e in field.errors %}<div class="md3-error-text">{{ e }}</div>{% endfor %}
+          </div>
+          {% endfor %}
+        </div>
+        <div class="d-flex justify-content-end gap-2 mt-4">
+          <a href="{% url 'platform_admin:plans' %}" class="md3-btn md3-btn-outlined">Cancel</a>
+          <button type="submit" class="md3-btn md3-btn-primary">Save Plan</button>
+        </div>
+      </form>
+    </div>
+  </div>
+</div></div>
+{% endblock %}

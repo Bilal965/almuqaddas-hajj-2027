@@ -1,0 +1,119 @@
+{% extends 'base.html' %}
+{% block title %}Company Admin Settings — {{ crm_company_name }}{% endblock %}
+{% block page_heading %}Company Admin Panel — White-Label Settings{% endblock %}
+
+{% block content %}
+<form method="post" enctype="multipart/form-data" novalidate>
+  {% csrf_token %}
+  <div class="row g-4">
+    <!-- A. Company Branding -->
+    <div class="col-12 col-lg-6">
+      <div class="md3-card h-100">
+        <div class="md3-card-header">
+          <h2 class="md3-card-title"><span class="material-symbols-outlined">palette</span><span>A. Company Branding</span></h2>
+        </div>
+        <div class="md3-card-body">
+          <div class="row g-3">
+            <div class="col-12 col-sm-6"><label class="md3-field-label">Company Name</label>{{ form.company_name }}</div>
+            <div class="col-12 col-sm-6"><label class="md3-field-label">Short Name</label>{{ form.short_name }}</div>
+            <div class="col-12"><label class="md3-field-label">Tagline</label>{{ form.tagline }}</div>
+            <div class="col-12"><label class="md3-field-label">Login Page Branding Text</label>{{ form.login_branding_text }}</div>
+            <div class="col-6"><label class="md3-field-label">Primary Brand Color</label>{{ form.primary_color }}</div>
+            <div class="col-6"><label class="md3-field-label">Secondary Brand Color</label>{{ form.secondary_color }}</div>
+            <div class="col-12"><label class="md3-field-label">Company Website</label>{{ form.website }}</div>
+            <div class="col-12 col-sm-4"><label class="md3-field-label">Main Logo</label>{{ form.logo }}</div>
+            <div class="col-12 col-sm-4"><label class="md3-field-label">Favicon</label>{{ form.favicon }}</div>
+            <div class="col-12 col-sm-4"><label class="md3-field-label">Login Page Logo</label>{{ form.login_logo }}</div>
+          </div>
+        </div>
+      </div>
+    </div>
+
+    <!-- B. Company Details -->
+    <div class="col-12 col-lg-6">
+      <div class="md3-card h-100">
+        <div class="md3-card-header">
+          <h2 class="md3-card-title"><span class="material-symbols-outlined">business</span><span>B. Company Details</span></h2>
+        </div>
+        <div class="md3-card-body">
+          <div class="row g-3">
+            <div class="col-12"><label class="md3-field-label">Registered Company Name</label>{{ form.registered_company_name }}</div>
+            <div class="col-12"><label class="md3-field-label">Office Address</label>{{ form.office_address }}</div>
+            <div class="col-6 col-sm-3"><label class="md3-field-label">City</label>{{ form.city }}</div>
+            <div class="col-6 col-sm-3"><label class="md3-field-label">State</label>{{ form.state }}</div>
+            <div class="col-6 col-sm-3"><label class="md3-field-label">Country</label>{{ form.country }}</div>
+            <div class="col-6 col-sm-3"><label class="md3-field-label">PIN Code</label>{{ form.pin_code }}</div>
+            <div class="col-6"><label class="md3-field-label">Contact Phone</label>{{ form.contact_phone }}</div>
+            <div class="col-6"><label class="md3-field-label">Alternate Phone</label>{{ form.alternate_phone }}</div>
+            <div class="col-6"><label class="md3-field-label">Official Email</label>{{ form.official_email }}</div>
+            <div class="col-6"><label class="md3-field-label">Support Email</label>{{ form.support_email }}</div>
+            <div class="col-6"><label class="md3-field-label">GST Number</label>{{ form.gst_or_reg_no }}</div>
+            <div class="col-6"><label class="md3-field-label">Registration Number</label>{{ form.registration_number }}</div>
+          </div>
+        </div>
+      </div>
+    </div>
+
+    <!-- C. Document & Invoice Settings -->
+    <div class="col-12 col-lg-6">
+      <div class="md3-card h-100">
+        <div class="md3-card-header">
+          <h2 class="md3-card-title"><span class="material-symbols-outlined">receipt</span><span>C. Document &amp; Invoice Settings</span></h2>
+        </div>
+        <div class="md3-card-body">
+          <div class="row g-3">
+            <div class="col-6"><label class="md3-field-label">Invoice Logo</label>{{ form.invoice_logo }}</div>
+            <div class="col-6"><label class="md3-field-label">Receipt Logo</label>{{ form.receipt_logo }}</div>
+            <div class="col-6"><label class="md3-field-label">Invoice Header</label>{{ form.invoice_header }}</div>
+            <div class="col-6"><label class="md3-field-label">Receipt Header</label>{{ form.receipt_header }}</div>
+            <div class="col-12"><label class="md3-field-label">Authorized Company Details</label>{{ form.authorized_company_details }}</div>
+            <div class="col-12"><label class="md3-field-label">Bank Details</label>{{ form.bank_details }}</div>
+            <div class="col-12"><label class="md3-field-label">Payment Receipt Footer</label>{{ form.receipt_footer_note }}</div>
+            <div class="col-12"><label class="md3-field-label">PDF Document Branding Note</label>{{ form.pdf_branding_note }}</div>
+          </div>
+        </div>
+      </div>
+    </div>
+
+    <!-- D. System Settings & Tenant Info -->
+    <div class="col-12 col-lg-6">
+      <div class="md3-card mb-4">
+        <div class="md3-card-header">
+          <h2 class="md3-card-title"><span class="material-symbols-outlined">tune</span><span>D. System Settings</span></h2>
+        </div>
+        <div class="md3-card-body">
+          <div class="row g-3">
+            <div class="col-6 col-sm-4"><label class="md3-field-label">Default Currency</label>{{ form.default_currency }}</div>
+            <div class="col-6 col-sm-4"><label class="md3-field-label">Date Format</label>{{ form.date_format }}</div>
+            <div class="col-12 col-sm-4"><label class="md3-field-label">Time Zone</label>{{ form.time_zone }}</div>
+            <div class="col-6 col-sm-4"><label class="md3-field-label">Financial Year</label>{{ form.financial_year }}</div>
+            <div class="col-6 col-sm-4"><label class="md3-field-label">Default Country</label>{{ form.default_country }}</div>
+            <div class="col-12 col-sm-4"><label class="md3-field-label">Upload Limit (MB)</label>{{ form.max_upload_mb }}</div>
+          </div>
+          <div class="d-flex justify-content-end mt-4 pt-3 border-top">
+            <button type="submit" class="md3-btn md3-btn-primary">
+              <span class="material-symbols-outlined" style="font-size: 18px;">save</span>
+              <span>Save All Branding &amp; Settings</span>
+            </button>
+          </div>
+        </div>
+      </div>
+
+      <div class="md3-card">
+        <div class="md3-card-body d-flex justify-content-between align-items-center flex-wrap gap-2">
+          <div>
+            <div class="fw-bold small">Tenant Database &amp; Backup</div>
+            <div class="text-muted small">Active DB Alias: <code>{{ active_db_alias }}</code>
+              {% if tenant_subscription %} • Plan: <strong>{{ tenant_subscription.plan.name }}</strong> ({{ tenant_subscription.get_status_display }}){% endif %}
+            </div>
+          </div>
+          <a href="{% url 'accounts:backup_download' %}" class="md3-btn md3-btn-sm md3-btn-tonal">
+            <span class="material-symbols-outlined" style="font-size: 17px;">download</span>
+            <span>Download JSON Backup</span>
+          </a>
+        </div>
+      </div>
+    </div>
+  </div>
+</form>
+{% endblock %}

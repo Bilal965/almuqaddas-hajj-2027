@@ -3,7 +3,7 @@ import mimetypes
 import os
 from django.contrib import messages
 from django.contrib.auth.decorators import login_required
-from django.core.exceptions import PermissionDenied
+from django.core.exceptions import PermissionDenied, ValidationError
 from django.http import FileResponse, Http404
 from django.shortcuts import get_object_or_404, redirect
 from django.views.decorators.http import require_POST
@@ -12,6 +12,8 @@ from audit.utils import log_audit_event
 from documents.forms import HajiDocumentUploadForm
 from documents.models import HajiDocument
 from hajis.models import Haji
+from tenant_core.permissions import enforce_storage_quota
+from tenant_core.state import get_current_tenant
 
 
 def _safe_file_response(file_field, filename, content_type, as_attachment=False):
@@ -70,10 +72,19 @@ def upload_document_view(request, haji_id):
         if doc_type == HajiDocument.TYPE_PAYMENT_RECEIPT:
             if not (request.user.can_manage_payments or request.user.can_upload_identity_docs):
                 raise PermissionDenied('You are not authorized to upload payment receipts.')
+        elif doc_type == HajiDocument.TYPE_VACCINATION:
+            if not request.user.can_manage_operations:
+                raise PermissionDenied('You are not authorized to upload vaccination certificates.')
         elif not request.user.can_upload_identity_docs:
             raise PermissionDenied('Accounts staff cannot upload or modify identity documents.')
 
         uploaded = form.cleaned_data['file']
+        try:
+            enforce_storage_quota(get_current_tenant(), incoming_bytes=uploaded.size)
+        except ValidationError as exc:
+            messages.error(request, exc.message if hasattr(exc, 'message') else str(exc))
+            return redirect('hajis:detail', pk=haji.pk)
+
         doc = form.save(commit=False)
         doc.haji = haji
         doc.original_filename = os.path.basename(uploaded.name)

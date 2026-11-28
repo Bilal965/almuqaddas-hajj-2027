@@ -1,12 +1,15 @@
-"""Root URL configuration for Al-Muqaddas Tours & Travels CRM."""
+"""Root URL configuration routing Platform Super Admin (/platform/) and Tenant Portals."""
 from django.contrib import admin
 from django.urls import include, path
 from hajis.views import dashboard_view
 
 urlpatterns = [
     path('django-admin/', admin.site.urls),
+    path('platform/', include('platform_admin.urls')),
+    # Tenant Portal Routes
     path('', dashboard_view, name='dashboard'),
     path('accounts/', include('accounts.urls')),
+    path('agents/', include('agents.urls')),
     path('hajis/', include('hajis.urls')),
     path('packages/', include('packages.urls')),
     path('bookings/', include('bookings.urls')),

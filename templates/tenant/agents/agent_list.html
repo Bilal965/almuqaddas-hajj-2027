@@ -1,0 +1,134 @@
+{% extends 'base.html' %}
+{% block title %}Agents — {{ crm_company_name }}{% endblock %}
+{% block page_heading %}Agent Management{% endblock %}
+
+{% block content %}
+<div class="md3-card mb-3">
+  <div class="md3-card-body py-3">
+    <form method="get" class="row g-2 align-items-end">
+      <div class="col-12 col-md-4">
+        <label class="md3-field-label">Search Agents</label>
+        <input type="text" name="q" value="{{ q }}" class="md3-input" placeholder="Agent ID, Name, Contact, Email, Agency...">
+      </div>
+      <div class="col-6 col-md-2">
+        <label class="md3-field-label">Status</label>
+        <select name="status" class="md3-select">
+          <option value="">All Statuses</option>
+          <option value="active" {% if status_filter == 'active' %}selected{% endif %}>Active</option>
+          <option value="inactive" {% if status_filter == 'inactive' %}selected{% endif %}>Inactive</option>
+        </select>
+      </div>
+      <div class="col-6 col-md-6 d-flex flex-wrap gap-2 justify-content-md-end">
+        <button type="submit" class="md3-btn md3-btn-tonal">
+          <span class="material-symbols-outlined" style="font-size: 18px;">filter_alt</span>
+          <span>Filter</span>
+        </button>
+        <a href="{% url 'agents:list' %}?q={{ q|urlencode }}&status={{ status_filter|urlencode }}&export=excel" class="md3-btn md3-btn-outlined">
+          <span class="material-symbols-outlined" style="font-size: 18px;">table_view</span>
+          <span>Excel</span>
+        </a>
+        <a href="{% url 'agents:list' %}?q={{ q|urlencode }}&status={{ status_filter|urlencode }}&export=pdf" class="md3-btn md3-btn-outlined">
+          <span class="material-symbols-outlined" style="font-size: 18px;">picture_as_pdf</span>
+          <span>PDF</span>
+        </a>
+        {% if request.user.can_manage_agents %}
+        <a href="{% url 'agents:create' %}" class="md3-btn md3-btn-primary">
+          <span class="material-symbols-outlined" style="font-size: 18px;">person_add</span>
+          <span>Add New Agent</span>
+        </a>
+        {% endif %}
+      </div>
+    </form>
+  </div>
+</div>
+
+<div class="md3-card">
+  <div class="md3-card-header">
+    <h2 class="md3-card-title">
+      <span class="material-symbols-outlined">support_agent</span>
+      <span>Registered Agents ({{ agents|length }})</span>
+    </h2>
+    <a href="{% url 'agents:reports' %}" class="md3-btn md3-btn-sm md3-btn-tonal">
+      <span class="material-symbols-outlined" style="font-size: 16px;">leaderboard</span>
+      <span>Agent Reports</span>
+    </a>
+  </div>
+
+  <div class="md3-table-wrap">
+    <table class="md3-table">
+      <thead>
+        <tr>
+          <th>Agent ID</th>
+          <th>Agent Name</th>
+          <th>Contact Number</th>
+          <th>Agency / Company</th>
+          <th>Status</th>
+          <th class="text-end">Assigned Hajis</th>
+          <th class="text-end">Actions</th>
+        </tr>
+      </thead>
+      <tbody>
+        {% for agent in agents %}
+        <tr>
+          <td class="fw-semibold tabular-nums">
+            <a href="{% url 'agents:detail' agent.pk %}" class="text-decoration-none">{{ agent.agent_id }}</a>
+          </td>
+          <td>
+            <div class="fw-semibold">
+              <a href="{% url 'agents:detail' agent.pk %}" class="text-dark text-decoration-none">{{ agent.name }}</a>
+            </div>
+            {% if agent.email %}
+            <div class="text-muted small">{{ agent.email }}</div>
+            {% endif %}
+          </td>
+          <td class="tabular-nums">
+            <div>{{ agent.contact_number }}</div>
+            {% if agent.alternate_contact_number %}
+            <div class="text-muted small">Alt: {{ agent.alternate_contact_number }}</div>
+            {% endif %}
+          </td>
+          <td>{{ agent.agency_name|default:"—" }}</td>
+          <td>
+            {% if agent.is_active %}
+            <span class="md3-badge badge-paid">Active</span>
+            {% else %}
+            <span class="md3-badge badge-neutral">Inactive</span>
+            {% endif %}
+          </td>
+          <td class="text-end tabular-nums">
+            <a href="{% url 'hajis:list' %}?agent={{ agent.pk }}" class="md3-badge badge-overpaid text-decoration-none" title="View Hajis for {{ agent.name }}">
+              {{ agent.haji_count }} Hajis
+            </a>
+          </td>
+          <td class="text-end">
+            <div class="d-inline-flex gap-1 align-items-center">
+              <a href="{% url 'agents:detail' agent.pk %}" class="md3-btn md3-btn-sm md3-btn-outlined">View</a>
+              {% if request.user.can_manage_agents %}
+              <a href="{% url 'agents:edit' agent.pk %}" class="md3-btn md3-btn-sm md3-btn-tonal">Edit</a>
+              <form method="post" action="{% url 'agents:toggle' agent.pk %}" class="d-inline">
+                {% csrf_token %}
+                <button type="submit" class="md3-btn md3-btn-sm {% if agent.is_active %}md3-btn-outlined{% else %}md3-btn-primary{% endif %}">
+                  {% if agent.is_active %}Deactivate{% else %}Activate{% endif %}
+                </button>
+              </form>
+              {% endif %}
+            </div>
+          </td>
+        </tr>
+        {% empty %}
+        <tr>
+          <td colspan="7" class="text-center text-muted py-5">
+            No agents found matching your filters.
+            {% if request.user.can_manage_agents %}
+            <div class="mt-2">
+              <a href="{% url 'agents:create' %}" class="md3-btn md3-btn-sm md3-btn-primary">Add First Agent</a>
+            </div>
+            {% endif %}
+          </td>
+        </tr>
+        {% endfor %}
+      </tbody>
+    </table>
+  </div>
+</div>
+{% endblock %}

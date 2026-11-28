@@ -1,8 +1,9 @@
-"""Forms for authentication, user management, and company settings."""
+"""Forms for authentication, user management, and white-label company admin panel."""
 from django import forms
 from django.contrib.auth import get_user_model
 from django.contrib.auth.forms import PasswordChangeForm, PasswordResetForm, SetPasswordForm
 from accounts.models import CompanySettings
+from documents.validators import validate_uploaded_file
 
 CustomUser = get_user_model()
 
@@ -70,7 +71,7 @@ class UserCreateForm(forms.ModelForm):
     def save(self, commit=True):
         user = super().save(commit=False)
         user.set_password(self.cleaned_data['password'])
-        if user.role == CustomUser.ROLE_SUPER_ADMIN:
+        if user.role in (CustomUser.ROLE_COMPANY_ADMIN, CustomUser.ROLE_SUPER_ADMIN):
             user.is_staff = True
         if commit:
             user.save()
@@ -136,22 +137,62 @@ class CompanySettingsForm(forms.ModelForm):
     class Meta:
         model = CompanySettings
         fields = [
-            'company_name',
-            'tagline',
-            'office_address',
-            'contact_phone',
-            'contact_email',
-            'gst_or_reg_no',
-            'bank_details',
-            'receipt_footer_note',
+            # Branding
+            'company_name', 'short_name', 'tagline', 'logo', 'favicon',
+            'login_logo', 'login_branding_text', 'primary_color', 'secondary_color', 'website',
+            # Company Details
+            'registered_company_name', 'office_address', 'city', 'state', 'country', 'pin_code',
+            'contact_phone', 'alternate_phone', 'official_email', 'support_email',
+            'gst_or_reg_no', 'registration_number',
+            # Document & Invoice Settings
+            'invoice_logo', 'receipt_logo', 'invoice_header', 'receipt_header',
+            'authorized_company_details', 'bank_details', 'receipt_footer_note', 'pdf_branding_note',
+            # System Settings
+            'default_currency', 'date_format', 'time_zone', 'financial_year', 'default_country', 'max_upload_mb',
         ]
         widgets = {
             'company_name': forms.TextInput(attrs={'class': 'md3-input'}),
+            'short_name': forms.TextInput(attrs={'class': 'md3-input'}),
             'tagline': forms.TextInput(attrs={'class': 'md3-input'}),
+            'logo': forms.ClearableFileInput(attrs={'class': 'md3-file-input', 'accept': '.png,.jpg,.jpeg,.webp'}),
+            'favicon': forms.ClearableFileInput(attrs={'class': 'md3-file-input', 'accept': '.png,.jpg,.jpeg,.webp'}),
+            'login_logo': forms.ClearableFileInput(attrs={'class': 'md3-file-input', 'accept': '.png,.jpg,.jpeg,.webp'}),
+            'login_branding_text': forms.TextInput(attrs={'class': 'md3-input'}),
+            'primary_color': forms.TextInput(attrs={'class': 'md3-input', 'type': 'color'}),
+            'secondary_color': forms.TextInput(attrs={'class': 'md3-input', 'type': 'color'}),
+            'website': forms.URLInput(attrs={'class': 'md3-input'}),
+            'registered_company_name': forms.TextInput(attrs={'class': 'md3-input'}),
             'office_address': forms.Textarea(attrs={'class': 'md3-input', 'rows': 2}),
+            'city': forms.TextInput(attrs={'class': 'md3-input'}),
+            'state': forms.TextInput(attrs={'class': 'md3-input'}),
+            'country': forms.TextInput(attrs={'class': 'md3-input'}),
+            'pin_code': forms.TextInput(attrs={'class': 'md3-input'}),
             'contact_phone': forms.TextInput(attrs={'class': 'md3-input'}),
-            'contact_email': forms.EmailInput(attrs={'class': 'md3-input'}),
+            'alternate_phone': forms.TextInput(attrs={'class': 'md3-input'}),
+            'official_email': forms.EmailInput(attrs={'class': 'md3-input'}),
+            'support_email': forms.EmailInput(attrs={'class': 'md3-input'}),
             'gst_or_reg_no': forms.TextInput(attrs={'class': 'md3-input'}),
-            'bank_details': forms.Textarea(attrs={'class': 'md3-input', 'rows': 3}),
+            'registration_number': forms.TextInput(attrs={'class': 'md3-input'}),
+            'invoice_logo': forms.ClearableFileInput(attrs={'class': 'md3-file-input', 'accept': '.png,.jpg,.jpeg,.webp'}),
+            'receipt_logo': forms.ClearableFileInput(attrs={'class': 'md3-file-input', 'accept': '.png,.jpg,.jpeg,.webp'}),
+            'invoice_header': forms.TextInput(attrs={'class': 'md3-input'}),
+            'receipt_header': forms.TextInput(attrs={'class': 'md3-input'}),
+            'authorized_company_details': forms.Textarea(attrs={'class': 'md3-input', 'rows': 2}),
+            'bank_details': forms.Textarea(attrs={'class': 'md3-input', 'rows': 2}),
             'receipt_footer_note': forms.TextInput(attrs={'class': 'md3-input'}),
+            'pdf_branding_note': forms.TextInput(attrs={'class': 'md3-input'}),
+            'default_currency': forms.TextInput(attrs={'class': 'md3-input'}),
+            'date_format': forms.TextInput(attrs={'class': 'md3-input'}),
+            'time_zone': forms.TextInput(attrs={'class': 'md3-input'}),
+            'financial_year': forms.TextInput(attrs={'class': 'md3-input'}),
+            'default_country': forms.TextInput(attrs={'class': 'md3-input'}),
+            'max_upload_mb': forms.NumberInput(attrs={'class': 'md3-input', 'min': '1', 'max': '20'}),
         }
+
+    def clean(self):
+        cleaned = super().clean()
+        for img_field in ('logo', 'favicon', 'login_logo', 'invoice_logo', 'receipt_logo'):
+            f = cleaned.get(img_field)
+            if f and hasattr(f, 'read'):
+                validate_uploaded_file(f, image_only=True)
+        return cleaned

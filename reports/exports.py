@@ -23,7 +23,10 @@ def build_excel_response(filename_prefix, sheet_title, headers, rows, summary_ro
     ws.title = sheet_title[:31]
 
     company = CompanySettings.get_solo()
-    header_fill = PatternFill(start_color='0F3D7A', end_color='0F3D7A', fill_type='solid')
+    primary_hex = (company.primary_color or '#0F3D7A').lstrip('#')
+    if len(primary_hex) != 6:
+        primary_hex = '0F3D7A'
+    header_fill = PatternFill(start_color=primary_hex, end_color=primary_hex, fill_type='solid')
     summary_fill = PatternFill(start_color='E2E8F0', end_color='E2E8F0', fill_type='solid')
     thin_border = Border(
         left=Side(style='thin', color='CBD5E1'),
@@ -35,7 +38,7 @@ def build_excel_response(filename_prefix, sheet_title, headers, rows, summary_ro
     # Company Title Banner
     ws.merge_cells(start_row=1, start_column=1, end_row=1, end_column=max(1, len(headers)))
     ws.cell(row=1, column=1, value=f'{company.company_name} — {sheet_title}').font = Font(
-        bold=True, size=13, color='0F3D7A'
+        bold=True, size=13, color=primary_hex
     )
     ws.merge_cells(start_row=2, start_column=1, end_row=2, end_column=max(1, len(headers)))
     ws.cell(
@@ -114,6 +117,7 @@ def build_excel_response(filename_prefix, sheet_title, headers, rows, summary_ro
 def build_pdf_response(filename_prefix, title, headers, rows, summary_row=None, col_widths=None, request=None):
     """Create a clean landscape A4 PDF report using ReportLab."""
     company = CompanySettings.get_solo()
+    brand_hex = company.primary_color if (company.primary_color and company.primary_color.startswith('#')) else '#0F3D7A'
     buf = io.BytesIO()
     doc = SimpleDocTemplate(
         buf,
@@ -128,7 +132,7 @@ def build_pdf_response(filename_prefix, title, headers, rows, summary_row=None, 
         'PDFTitle',
         parent=styles['Heading2'],
         fontSize=14,
-        textColor=colors.HexColor('#0F3D7A'),
+        textColor=colors.HexColor(brand_hex),
         spaceAfter=2,
     )
     meta_style = ParagraphStyle(
@@ -179,7 +183,7 @@ def build_pdf_response(filename_prefix, title, headers, rows, summary_row=None, 
 
     tbl = Table(table_data, colWidths=col_widths, repeatRows=1)
     style_cmds = [
-        ('BACKGROUND', (0, 0), (-1, 0), colors.HexColor('#0F3D7A')),
+        ('BACKGROUND', (0, 0), (-1, 0), colors.HexColor(brand_hex)),
         ('ROWBACKGROUNDS', (0, 1), (-1, -1), [colors.white, colors.HexColor('#F8FAFC')]),
         ('GRID', (0, 0), (-1, -1), 0.4, colors.HexColor('#CBD5E1')),
         ('VALIGN', (0, 0), (-1, -1), 'MIDDLE'),

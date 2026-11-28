@@ -1,0 +1,137 @@
+{% load static %}
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>{% block title %}Platform Super Admin — {{ platform_settings.platform_name }}{% endblock %}</title>
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&family=Material+Symbols+Outlined:opsz,wght,FILL,GRAD@20..48,100..700,0..1,-50..200" rel="stylesheet">
+  <link href="https://cdn.jsdelivr.net/npm/bootstrap@5.3.3/dist/css/bootstrap.min.css" rel="stylesheet">
+  <link rel="stylesheet" href="{% static 'css/md3.css' %}">
+</head>
+<body>
+<div class="crm-shell">
+  <div id="crmBackdrop" class="crm-backdrop no-print"></div>
+
+  <!-- Platform Super Admin Sidebar (12 Items) -->
+  <aside id="crmSidebar" class="crm-sidebar no-print" aria-label="Platform Navigation">
+    <div class="crm-sidebar-brand">
+      <div class="haji-avatar-fallback" style="width:42px;height:42px;font-size:16px;border-radius:10px;background:#0f172a;color:#fff;border:none;">
+        <span class="material-symbols-outlined">hub</span>
+      </div>
+      <div class="flex-grow-1 min-w-0">
+        <div class="crm-brand-title text-truncate">{{ platform_settings.platform_name }}</div>
+        <div class="crm-brand-sub">Platform Super Admin</div>
+      </div>
+      <button type="button" id="closeSidebarBtn" class="crm-menu-btn d-lg-none" aria-label="Close navigation">
+        <span class="material-symbols-outlined">close</span>
+      </button>
+    </div>
+
+    <nav class="crm-nav-scroll">
+      <div class="crm-nav-section-label">SaaS Control</div>
+      <a href="{% url 'platform_admin:dashboard' %}" class="crm-nav-link {% if active_pnav == 'dashboard' %}active{% endif %}">
+        <span class="material-symbols-outlined">dashboard</span>
+        <span>Platform Dashboard</span>
+      </a>
+      <a href="{% url 'platform_admin:companies' %}" class="crm-nav-link {% if active_pnav == 'companies' %}active{% endif %}">
+        <span class="material-symbols-outlined">domain</span>
+        <span>Companies</span>
+      </a>
+      <a href="{% url 'platform_admin:company_create' %}" class="crm-nav-link {% if active_pnav == 'add_company' %}active{% endif %}">
+        <span class="material-symbols-outlined">add_business</span>
+        <span>Add New Company</span>
+      </a>
+      <a href="{% url 'platform_admin:tenants' %}" class="crm-nav-link {% if active_pnav == 'tenants' %}active{% endif %}">
+        <span class="material-symbols-outlined">workspaces</span>
+        <span>Tenant Management</span>
+      </a>
+      <a href="{% url 'platform_admin:databases' %}" class="crm-nav-link {% if active_pnav == 'databases' %}active{% endif %}">
+        <span class="material-symbols-outlined">database</span>
+        <span>Database Management</span>
+      </a>
+
+      <div class="crm-nav-section-label">Monetization &amp; Domains</div>
+      <a href="{% url 'platform_admin:plans' %}" class="crm-nav-link {% if active_pnav == 'plans' %}active{% endif %}">
+        <span class="material-symbols-outlined">card_membership</span>
+        <span>Subscription Plans</span>
+      </a>
+      <a href="{% url 'platform_admin:billing' %}" class="crm-nav-link {% if active_pnav == 'billing' %}active{% endif %}">
+        <span class="material-symbols-outlined">payments</span>
+        <span>Billing Management</span>
+      </a>
+      <a href="{% url 'platform_admin:domains' %}" class="crm-nav-link {% if active_pnav == 'domains' %}active{% endif %}">
+        <span class="material-symbols-outlined">language</span>
+        <span>Domain Management</span>
+      </a>
+
+      <div class="crm-nav-section-label">Governance</div>
+      <a href="{% url 'platform_admin:global_settings' %}" class="crm-nav-link {% if active_pnav == 'global_settings' %}active{% endif %}">
+        <span class="material-symbols-outlined">tune</span>
+        <span>Global Settings</span>
+      </a>
+      <a href="{% url 'platform_admin:audit_logs' %}" class="crm-nav-link {% if active_pnav == 'audit_logs' %}active{% endif %}">
+        <span class="material-symbols-outlined">policy</span>
+        <span>Platform Audit Logs</span>
+      </a>
+      <a href="{% url 'platform_admin:backups' %}" class="crm-nav-link {% if active_pnav == 'backups' %}active{% endif %}">
+        <span class="material-symbols-outlined">backup</span>
+        <span>Backup Management</span>
+      </a>
+
+      <form method="post" action="{% url 'platform_admin:logout' %}" class="mt-2">
+        {% csrf_token %}
+        <button type="submit" class="crm-nav-link crm-nav-link-logout">
+          <span class="material-symbols-outlined">logout</span>
+          <span>Logout</span>
+        </button>
+      </form>
+    </nav>
+
+    <div class="crm-sidebar-footer">
+      <div class="fw-semibold text-truncate" style="font-size: 13px;">{{ request.platform_admin.full_name|default:request.platform_admin.username }}</div>
+      <div class="text-muted text-truncate" style="font-size: 11.5px;">Master DB • Platform Owner</div>
+    </div>
+  </aside>
+
+  <div class="crm-main">
+    <header class="crm-topbar no-print">
+      <div class="d-flex align-items-center gap-3 min-w-0">
+        <button type="button" id="openSidebarBtn" class="crm-menu-btn" aria-label="Open navigation">
+          <span class="material-symbols-outlined">menu</span>
+        </button>
+        <div>
+          <h1 class="h6 mb-0 fw-bold">{% block page_heading %}Platform Control Center{% endblock %}</h1>
+          <div class="text-muted d-none d-sm-block" style="font-size: 11.5px;">Multi-Tenant Database-Per-Company SaaS Architecture</div>
+        </div>
+      </div>
+      <div class="d-flex gap-2">
+        <a href="{% url 'platform_admin:company_create' %}" class="md3-btn md3-btn-sm md3-btn-primary">
+          <span class="material-symbols-outlined" style="font-size: 17px;">add_business</span>
+          <span>Provision Company</span>
+        </a>
+      </div>
+    </header>
+
+    <main class="crm-content">
+      {% if messages %}
+      <div class="mb-3">
+        {% for message in messages %}
+        <div class="alert {% if message.tags == 'error' %}alert-danger{% elif message.tags == 'warning' %}alert-warning{% elif message.tags == 'success' %}alert-success{% else %}alert-info{% endif %} alert-dismissible fade show rounded-3 py-2 px-3 mb-2">
+          <span>{{ message }}</span>
+          <button type="button" class="btn-close py-2" data-bs-dismiss="alert"></button>
+        </div>
+        {% endfor %}
+      </div>
+      {% endif %}
+
+      {% block content %}{% endblock %}
+    </main>
+  </div>
+</div>
+<script src="https://cdn.jsdelivr.net/npm/bootstrap@5.3.3/dist/js/bootstrap.bundle.min.js"></script>
+<script src="{% static 'js/crm.js' %}"></script>
+</body>
+</html>

@@ -1,0 +1,50 @@
+{% extends 'platform/base.html' %}
+{% block title %}Companies — Platform Console{% endblock %}
+{% block page_heading %}Companies Management{% endblock %}
+
+{% block content %}
+<div class="md3-card mb-3">
+  <div class="md3-card-body py-3">
+    <form method="get" class="row g-2 align-items-end">
+      <div class="col-12 col-md-5"><label class="md3-field-label">Search Companies</label><input type="text" name="q" value="{{ q }}" class="md3-input" placeholder="Name, slug, email..."></div>
+      <div class="col-6 col-md-4"><label class="md3-field-label">Status</label>
+        <select name="status" class="md3-select">
+          <option value="">All Statuses</option>
+          {% for val, label in status_choices %}<option value="{{ val }}" {% if status_f == val %}selected{% endif %}>{{ label }}</option>{% endfor %}
+        </select>
+      </div>
+      <div class="col-6 col-md-3 d-flex gap-2">
+        <button type="submit" class="md3-btn md3-btn-tonal flex-grow-1">Filter</button>
+        <a href="{% url 'platform_admin:company_create' %}" class="md3-btn md3-btn-primary">+ Add Company</a>
+      </div>
+    </form>
+  </div>
+</div>
+
+<div class="md3-card overflow-hidden">
+  <div class="table-responsive">
+    <table class="md3-table">
+      <thead>
+        <tr><th>Company</th><th>Primary Portal</th><th>Isolated DB</th><th>Plan</th><th>Provisioning</th><th>Status</th><th class="text-end">Actions</th></tr>
+      </thead>
+      <tbody>
+        {% for c in companies %}
+        <tr>
+          <td><a href="{% url 'platform_admin:company_detail' c.pk %}" class="fw-bold text-decoration-none">{{ c.name }}</a><div class="small text-muted">{{ c.official_email }}</div></td>
+          <td class="small">{% for d in c.domains.all %}{% if d.is_primary %}<code>{{ d.domain }}</code>{% endif %}{% endfor %}</td>
+          <td><code>{{ c.db_config.db_name }}</code></td>
+          <td>{% if c.subscription %}{{ c.subscription.plan.name }}{% else %}—{% endif %}</td>
+          <td><span class="md3-badge {% if c.provisioning_status == 'READY' %}badge-paid{% elif c.provisioning_status == 'FAILED' %}badge-unpaid{% else %}badge-partial{% endif %}">{{ c.get_provisioning_status_display }}</span></td>
+          <td><span class="md3-badge {% if c.status == 'ACTIVE' %}badge-paid{% elif c.status == 'SUSPENDED' %}badge-unpaid{% else %}badge-neutral{% endif %}">{{ c.get_status_display }}</span></td>
+          <td class="text-end">
+            <a href="{% url 'platform_admin:company_detail' c.pk %}" class="md3-btn md3-btn-sm md3-btn-outlined">View / Manage</a>
+          </td>
+        </tr>
+        {% empty %}
+        <tr><td colspan="7" class="text-center py-4 text-muted">No companies found.</td></tr>
+        {% endfor %}
+      </tbody>
+    </table>
+  </div>
+</div>
+{% endblock %}

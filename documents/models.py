@@ -1,21 +1,23 @@
-"""HajiDocument model stored in private media storage."""
+"""HajiDocument model stored in tenant-isolated private media storage."""
 import os
 import uuid
 from django.conf import settings
 from django.db import models
+from tenant_core.state import tenant_media_relpath
 
 
 def document_upload_path(instance, filename):
     ext = os.path.splitext(filename)[1].lower() or '.bin'
-    return f'documents/{uuid.uuid4().hex}{ext}'
+    return tenant_media_relpath(f'documents/{uuid.uuid4().hex}{ext}')
 
 
 class HajiDocument(models.Model):
-    """Stores identity and supporting documents linked to a Haji profile."""
+    """Stores identity, vaccination, and supporting documents linked to a Haji profile."""
 
     TYPE_PHOTO = 'PHOTO'
     TYPE_PASSPORT = 'PASSPORT'
     TYPE_AADHAAR = 'AADHAAR'
+    TYPE_VACCINATION = 'VACCINATION'
     TYPE_PAYMENT_RECEIPT = 'PAYMENT_RECEIPT'
     TYPE_OTHER = 'OTHER'
 
@@ -23,6 +25,7 @@ class HajiDocument(models.Model):
         (TYPE_PHOTO, 'Photograph'),
         (TYPE_PASSPORT, 'Passport Copy'),
         (TYPE_AADHAAR, 'Aadhaar Copy'),
+        (TYPE_VACCINATION, 'Vaccination Certificate'),
         (TYPE_PAYMENT_RECEIPT, 'Payment Receipt'),
         (TYPE_OTHER, 'Other Supporting Document'),
     )

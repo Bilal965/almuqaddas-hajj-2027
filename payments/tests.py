@@ -2,7 +2,6 @@
 import datetime
 from decimal import Decimal
 from django.core.exceptions import ValidationError
-from django.test import TestCase, override_settings
 from django.urls import reverse
 
 from accounts.models import CustomUser
@@ -11,16 +10,12 @@ from hajis.models import Haji
 from packages.models import Package
 from payments.models import PaymentTransaction
 from payments.services import record_payment, reverse_payment, update_payment
+from tenant_core.test_utils import MultiTenantTestCase
 
 
-@override_settings(
-    STORAGES={
-        'default': {'BACKEND': 'django.core.files.storage.FileSystemStorage'},
-        'staticfiles': {'BACKEND': 'django.contrib.staticfiles.storage.StaticFilesStorage'},
-    }
-)
-class PaymentWorkflowTests(TestCase):
+class PaymentWorkflowTests(MultiTenantTestCase):
     def setUp(self):
+        super().setUp()
         self.accounts = CustomUser.objects.create_user(
             username='acct', password='Password123!', role=CustomUser.ROLE_ACCOUNTS_STAFF
         )
@@ -37,7 +32,8 @@ class PaymentWorkflowTests(TestCase):
             full_name='Mohammed Ahmed',
             surname='Khan',
             contact_number='9820112233',
-            full_address='Mumbai',
+            city='Mumbai',
+            country='India',
             passport_number='P9988776',
         )
         self.booking = Booking.objects.create(
@@ -51,7 +47,6 @@ class PaymentWorkflowTests(TestCase):
         )
 
     def test_payment_lifecycle_partial_full_overpaid_edit_reverse(self):
-        # 1. Partial payment
         t1 = record_payment(
             booking=self.booking,
             payment_mode='Bank Transfer',
@@ -65,7 +60,6 @@ class PaymentWorkflowTests(TestCase):
         self.assertEqual(self.booking.pending_amount, Decimal('200000.00'))
         self.assertEqual(self.booking.payment_status, Booking.STATUS_PARTIALLY_PAID)
 
-        # 2. Duplicate UTR rejected
         with self.assertRaises(ValidationError):
             record_payment(
                 booking=self.booking,
@@ -76,7 +70,6 @@ class PaymentWorkflowTests(TestCase):
                 reference_no='utr001',
             )
 
-        # 3. Remaining payment -> Fully Paid
         t2 = record_payment(
             booking=self.booking,
             payment_mode='UPI',
@@ -90,7 +83,6 @@ class PaymentWorkflowTests(TestCase):
         self.assertEqual(self.booking.pending_amount, Decimal('0.00'))
         self.assertEqual(self.booking.payment_status, Booking.STATUS_FULLY_PAID)
 
-        # 4. Edit t2 -> Overpaid
         update_payment(
             txn=t2,
             payment_mode='UPI',
@@ -104,7 +96,6 @@ class PaymentWorkflowTests(TestCase):
         self.assertEqual(self.booking.pending_amount, Decimal('-25000.00'))
         self.assertEqual(self.booking.payment_status, Booking.STATUS_OVERPAID)
 
-        # 5. Reverse t2 -> back to Partially Paid, transaction retained
         reverse_payment(t2, 'Entered extra amount by mistake', self.accounts)
         t2.refresh_from_db()
         self.booking.refresh_from_db()

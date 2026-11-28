@@ -261,4 +261,94 @@ document.addEventListener('DOMContentLoaded', () => {
       console.error('Chart init error:', e);
     }
   }
+
+  // 7. Agent Contact Auto-Population from Agent Database API
+  const agentSelect = document.getElementById('id_agent');
+  const agentContactDisplay = document.getElementById('id_agent_contact_display');
+  if (agentSelect && agentContactDisplay) {
+    const fetchAgentContact = (agentPk) => {
+      if (!agentPk) {
+        agentContactDisplay.value = '';
+        return;
+      }
+      fetch(`/agents/api/${encodeURIComponent(agentPk)}/`, {
+        headers: { 'X-Requested-With': 'XMLHttpRequest' },
+      })
+        .then((res) => (res.ok ? res.json() : null))
+        .then((data) => {
+          if (data && data.contact_number) {
+            agentContactDisplay.value = data.contact_number;
+          } else {
+            agentContactDisplay.value = '';
+          }
+        })
+        .catch(() => {
+          agentContactDisplay.value = '';
+        });
+    };
+
+    agentSelect.addEventListener('change', () => fetchAgentContact(agentSelect.value));
+    if (agentSelect.value && !agentContactDisplay.value) {
+      fetchAgentContact(agentSelect.value);
+    }
+  }
+
+  // 8. Real-Time Duplicate Check & Normalization Feedback on Haji Registration Form
+  const regForm = document.getElementById('hajiRegistrationForm');
+  if (regForm) {
+    const validateUrl = regForm.dataset.validateUrl;
+    const hajiId = regForm.dataset.hajiId || '';
+    const csrfInput = regForm.querySelector('input[name="csrfmiddlewaretoken"]');
+    const countryInput = document.getElementById('id_country');
+
+    const runFieldUniqueCheck = (inputEl) => {
+      const fieldName = inputEl.dataset.uniqueField;
+      if (!fieldName || !validateUrl) return;
+      const val = (inputEl.value || '').trim();
+      const feedbackEl = document.getElementById(`feedback_${inputEl.id}`);
+      if (!val) {
+        if (feedbackEl) {
+          feedbackEl.textContent = '';
+          feedbackEl.className = 'md3-unique-feedback small mt-1';
+        }
+        inputEl.classList.remove('is-invalid', 'is-valid');
+        return;
+      }
+
+      fetch(validateUrl, {
+        method: 'POST',
+        headers: {
+          'Content-Type': 'application/json',
+          'X-Requested-With': 'XMLHttpRequest',
+          'X-CSRFToken': csrfInput ? csrfInput.value : '',
+        },
+        body: JSON.stringify({
+          field: fieldName,
+          value: val,
+          country: countryInput ? countryInput.value : 'India',
+          haji_id: hajiId,
+        }),
+      })
+        .then((res) => res.json())
+        .then((data) => {
+          if (!feedbackEl) return;
+          if (data.valid) {
+            inputEl.classList.remove('is-invalid');
+            inputEl.classList.add('is-valid');
+            feedbackEl.className = 'md3-unique-feedback small mt-1 text-success';
+            feedbackEl.textContent = data.message || 'Available';
+          } else {
+            inputEl.classList.remove('is-valid');
+            inputEl.classList.add('is-invalid');
+            feedbackEl.className = 'md3-unique-feedback small mt-1 text-danger fw-semibold';
+            feedbackEl.textContent = data.message || 'Duplicate value detected.';
+          }
+        })
+        .catch(() => {});
+    };
+
+    regForm.querySelectorAll('[data-unique-field]').forEach((inputEl) => {
+      inputEl.addEventListener('blur', () => runFieldUniqueCheck(inputEl));
+    });
+  }
 });

@@ -1,0 +1,85 @@
+{% extends 'base.html' %}
+{% block title %}{{ page_title }} — {{ crm_company_name }}{% endblock %}
+{% block page_heading %}{{ page_title }}{% endblock %}
+
+{% block content %}
+<div class="row justify-content-center">
+  <div class="col-12 col-lg-8">
+    <div class="md3-card">
+      <div class="md3-card-header">
+        <h2 class="md3-card-title">
+          <span class="material-symbols-outlined">support_agent</span>
+          <span>{{ page_title }}</span>
+        </h2>
+        {% if agent %}
+        <span class="md3-badge badge-overpaid tabular-nums">{{ agent.agent_id }}</span>
+        {% else %}
+        <span class="md3-badge badge-neutral">Agent ID: Auto-Generated</span>
+        {% endif %}
+      </div>
+      <div class="md3-card-body">
+        <form method="post" novalidate>
+          {% csrf_token %}
+          {% if form.non_field_errors %}
+          <div class="alert alert-danger rounded-3 mb-3">{{ form.non_field_errors }}</div>
+          {% endif %}
+
+          <div class="row g-3">
+            <div class="col-12 col-sm-6">
+              <label for="{{ form.name.id_for_label }}" class="md3-field-label">{{ form.name.label }} *</label>
+              {{ form.name }}
+              {% for err in form.name.errors %}<div class="md3-error-text">{{ err }}</div>{% endfor %}
+            </div>
+            <div class="col-12 col-sm-6">
+              <label for="{{ form.contact_number.id_for_label }}" class="md3-field-label">{{ form.contact_number.label }} *</label>
+              {{ form.contact_number }}
+              {% for err in form.contact_number.errors %}<div class="md3-error-text">{{ err }}</div>{% endfor %}
+            </div>
+            <div class="col-12 col-sm-6">
+              <label for="{{ form.alternate_contact_number.id_for_label }}" class="md3-field-label">{{ form.alternate_contact_number.label }}</label>
+              {{ form.alternate_contact_number }}
+              {% for err in form.alternate_contact_number.errors %}<div class="md3-error-text">{{ err }}</div>{% endfor %}
+            </div>
+            <div class="col-12 col-sm-6">
+              <label for="{{ form.email.id_for_label }}" class="md3-field-label">{{ form.email.label }}</label>
+              {{ form.email }}
+              {% for err in form.email.errors %}<div class="md3-error-text">{{ err }}</div>{% endfor %}
+            </div>
+            <div class="col-12 col-sm-8">
+              <label for="{{ form.agency_name.id_for_label }}" class="md3-field-label">{{ form.agency_name.label }}</label>
+              {{ form.agency_name }}
+              {% for err in form.agency_name.errors %}<div class="md3-error-text">{{ err }}</div>{% endfor %}
+            </div>
+            <div class="col-12 col-sm-4 d-flex align-items-end">
+              <div class="form-check pb-2">
+                {{ form.is_active }}
+                <label class="form-check-label fw-semibold" for="{{ form.is_active.id_for_label }}">
+                  {{ form.is_active.label }}
+                </label>
+              </div>
+            </div>
+            <div class="col-12">
+              <label for="{{ form.address.id_for_label }}" class="md3-field-label">{{ form.address.label }}</label>
+              {{ form.address }}
+              {% for err in form.address.errors %}<div class="md3-error-text">{{ err }}</div>{% endfor %}
+            </div>
+            <div class="col-12">
+              <label for="{{ form.remarks.id_for_label }}" class="md3-field-label">{{ form.remarks.label }}</label>
+              {{ form.remarks }}
+              {% for err in form.remarks.errors %}<div class="md3-error-text">{{ err }}</div>{% endfor %}
+            </div>
+          </div>
+
+          <div class="d-flex justify-content-end gap-2 mt-4 pt-3 border-top">
+            <a href="{% url 'agents:list' %}" class="md3-btn md3-btn-outlined">Cancel</a>
+            <button type="submit" class="md3-btn md3-btn-primary">
+              <span class="material-symbols-outlined" style="font-size: 18px;">save</span>
+              <span>Save Agent</span>
+            </button>
+          </div>
+        </form>
+      </div>
+    </div>
+  </div>
+</div>
+{% endblock %}

@@ -1,0 +1,183 @@
+"""Multi-tenant SaaS platform tests: provisioning, DB isolation, domains, white-label branding, quotas, backup/restore."""
+from decimal import Decimal
+from django.core.exceptions import ValidationError
+from django.urls import reverse
+
+from accounts.models import CompanySettings, CustomUser
+from agents.models import Agent
+from hajis.models import Haji
+from packages.models import Package
+from platform_core.database_management import backup_tenant_database, ensure_tenant_connection, restore_tenant_database
+from platform_core.domain_management import add_company_domain
+from platform_core.models import Company, PlatformAdmin, TenantDomain
+from platform_core.tenant_provisioning import TenantProvisioningService
+from subscriptions.models import CompanySubscription, SubscriptionPlan
+from tenant_core.state import use_tenant
+from tenant_core.test_utils import MultiTenantTestCase
+
+
+class PlatformMultiTenantIsolationTests(MultiTenantTestCase):
+    def setUp(self):
+        super().setUp()
+        self.platform_admin = PlatformAdmin(
+            username='platform_owner',
+            email='owner@platform.local',
+            full_name='Platform Owner',
+        )
+        self.platform_admin.set_password('PlatformPass123!')
+        self.platform_admin.save()
+
+    def test_platform_login_separate_and_provision_second_isolated_company(self):
+        # Platform login works independently
+        resp = self.client.post(
+            reverse('platform_admin:login'),
+            {'identifier': 'platform_owner', 'password': 'PlatformPass123!'},
+        )
+        self.assertRedirects(resp, reverse('platform_admin:dashboard'))
+
+        # Provision second company via Platform Super Admin Panel
+        prov_resp = self.client.post(
+            reverse('platform_admin:company_create'),
+            {
+                'name': 'Madinah Caravan Tours',
+                'short_name': 'Madinah Caravan',
+                'slug': 'madinah_caravan',
+                'subdomain': 'madinah',
+                'official_email': 'contact@madinahcaravan.local',
+                'country': 'India',
+                'plan': self.plan.pk,
+                'subscription_status': CompanySubscription.STATUS_ACTIVE,
+                'primary_color': '#15803D',
+                'secondary_color': '#0F172A',
+                'admin_username': 'mc_admin',
+                'admin_password': 'McPassword123!',
+            },
+        )
+        comp2 = Company.objects.get(slug='madinah_caravan')
+        self.assertRedirects(prov_resp, reverse('platform_admin:company_detail', kwargs={'pk': comp2.pk}))
+        self.assertEqual(comp2.provisioning_status, Company.PROVISION_READY)
+        self.assertEqual(comp2.db_config.db_name, 'tenant_madinah_caravan')
+        self.assertNotEqual(comp2.db_config.db_name, self.company.db_config.db_name)
+
+        # Create Haji in Tenant 1
+        with use_tenant(self.company):
+            h1 = Haji.objects.create(
+                full_name='TenantOne',
+                surname='Pilgrim',
+                contact_number='9820011111',
+                city='Mumbai',
+                country='India',
+            )
+            h1_id = h1.pk
+
+        # Tenant 2 has zero Hajis and cannot see or access Tenant 1's Haji via URL
+        with use_tenant(comp2):
+            self.assertEqual(Haji.objects.count(), 0)
+            u2 = CustomUser.objects.get(username='mc_admin')
+            self.assertEqual(u2.role, CustomUser.ROLE_COMPANY_ADMIN)
+
+        # Log into Tenant 2 portal via its verified subdomain hostname
+        self.client.defaults['HTTP_HOST'] = 'madinah.localhost'
+        login_res = self.client.post(
+            reverse('accounts:login'),
+            {'identifier': 'mc_admin', 'password': 'McPassword123!'},
+        )
+        self.assertRedirects(login_res, reverse('dashboard'))
+        # Attempting to open Tenant 1's Haji ID on Tenant 2 portal returns 404 (isolated DB!)
+        self.assertEqual(self.client.get(reverse('hajis:detail', kwargs={'pk': h1_id})).status_code, 404)
+
+        # White-label branding on Tenant 2 login/dashboard reflects Madinah Caravan, NOT Test Travels
+        dash_res = self.client.get(reverse('dashboard'))
+        self.assertContains(dash_res, 'Madinah Caravan')
+        self.assertNotContains(dash_res, 'Test Travels Agency')
+
+    def test_duplicate_domain_prevented_and_unknown_or_suspended_host_blocked(self):
+        # Duplicate domain prevention
+        with self.assertRaises(ValidationError):
+            add_company_domain(self.company, f'{self.tenant_slug}.localhost')
+
+        # Unknown domain returns 404
+        self.client.defaults['HTTP_HOST'] = 'unknownagency.localhost'
+        self.assertEqual(self.client.get('/').status_code, 404)
+
+        # Suspended company returns 403
+        self.company.status = Company.STATUS_SUSPENDED
+        self.company.save()
+        self.client.defaults['HTTP_HOST'] = self.tenant_host
+        self.assertEqual(self.client.get('/').status_code, 403)
+
+    def test_subscription_quota_enforcement_for_users_and_hajis(self):
+        tight_plan = SubscriptionPlan.objects.create(
+            name='Micro Plan',
+            code='micro',
+            max_users=1,
+            max_hajis=1,
+            storage_limit_mb=50,
+        )
+        sub = self.company.subscription
+        sub.plan = tight_plan
+        sub.save()
+
+        # Tenant already has 1 admin user ('tenant_admin'), creating 2nd user must be blocked
+        with use_tenant(self.company):
+            admin = CustomUser.objects.get(username='tenant_admin')
+            pkg = Package.objects.create(
+                name='Economy', category=Package.CATEGORY_ECONOMY, duration='30 Days', standard_rate=Decimal('400000.00')
+            )
+        self.client.force_login(admin)
+        resp_user = self.client.post(
+            reverse('accounts:user_create'),
+            {
+                'username': 'second_staff',
+                'email': 'second@test.local',
+                'role': CustomUser.ROLE_BOOKING_STAFF,
+                'password': 'Password123!',
+                'confirm_password': 'Password123!',
+                'is_active': 'on',
+            },
+        )
+        self.assertEqual(resp_user.status_code, 200)
+        self.assertIn('User limit reached', resp_user.content.decode())
+
+        # Create 1 Haji (allowed), 2nd Haji blocked by quota
+        with use_tenant(self.company):
+            ag = Agent.objects.create(name='Quota Agent', contact_number='+91 9820000999')
+            Haji.objects.create(full_name='First', surname='Haji', contact_number='9820000001', city='Mumbai')
+        resp_haji = self.client.post(
+            reverse('hajis:create'),
+            {
+                'full_name': 'Second',
+                'surname': 'Haji',
+                'contact_number': '9820000002',
+                'passport_number': 'Q1234567',
+                'pan_number': 'ABCDE9999Q',
+                'aadhaar_number': '999988887777',
+                'city': 'Mumbai',
+                'country': 'India',
+                'agent': ag.pk,
+                'package': pkg.pk,
+                'package_rate': '400000.00',
+                'agreement_amount': '400000.00',
+                'room_sharing': '4 Sharing (Quad)',
+                'booking_date': '2026-11-28',
+            },
+        )
+        self.assertEqual(resp_haji.status_code, 200)
+        self.assertIn('Haji registration limit reached', resp_haji.content.decode())
+
+    def test_per_tenant_backup_and_restore(self):
+        with use_tenant(self.company):
+            Haji.objects.create(full_name='Backup', surname='Tester', contact_number='9812345678', city='Mumbai')
+            self.assertEqual(Haji.objects.count(), 1)
+
+        backup_rec = backup_tenant_database(self.company, admin_user=self.platform_admin, backup_format='SQLITE')
+
+        # Delete data inside tenant DB, then restore from backup
+        with use_tenant(self.company):
+            Haji.all_objects.all().delete()
+            self.assertEqual(Haji.objects.count(), 0)
+
+        restore_tenant_database(backup_rec, admin_user=self.platform_admin)
+        with use_tenant(self.company):
+            self.assertEqual(Haji.objects.count(), 1)
+            self.assertEqual(Haji.objects.first().full_name, 'Backup')

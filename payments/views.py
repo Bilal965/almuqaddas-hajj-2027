@@ -361,11 +361,11 @@ def payment_receipt_pdf_view(request, pk):
 
     elements = [
         Paragraph(company.company_name, title_style),
-        Paragraph(company.tagline, sub_style),
-        Paragraph(f'{company.office_address} | Tel: {company.contact_phone}', sub_style),
+        Paragraph(company.tagline or '', sub_style),
+        Paragraph(f'{company.office_address} | Tel: {company.contact_phone or "—"}', sub_style),
         Spacer(1, 6),
         Paragraph(
-            f'<b>PAYMENT ACKNOWLEDGEMENT RECEIPT</b> &nbsp;&nbsp;|&nbsp;&nbsp; Receipt No: <b>{receipt.receipt_number}</b> &nbsp;&nbsp;|&nbsp;&nbsp; TXN SR NO: <b>#{txn.sr_no}</b>',
+            f'<b>{company.receipt_header or "PAYMENT ACKNOWLEDGEMENT RECEIPT"}</b> &nbsp;&nbsp;|&nbsp;&nbsp; Receipt No: <b>{receipt.receipt_number}</b> &nbsp;&nbsp;|&nbsp;&nbsp; TXN SR NO: <b>#{txn.sr_no}</b>',
             label_style,
         ),
         Spacer(1, 10),

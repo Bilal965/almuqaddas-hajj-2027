@@ -1,0 +1,101 @@
+{% extends 'platform/base.html' %}
+{% block title %}{{ company.name }} — Platform Console{% endblock %}
+{% block page_heading %}{{ company.name }}{% endblock %}
+
+{% block content %}
+<div class="md3-card mb-4">
+  <div class="md3-card-body d-flex justify-content-between align-items-center flex-wrap gap-3">
+    <div>
+      <div class="d-flex align-items-center gap-2 mb-1">
+        <span class="md3-badge {% if company.status == 'ACTIVE' %}badge-paid{% elif company.status == 'SUSPENDED' %}badge-unpaid{% else %}badge-neutral{% endif %}">{{ company.get_status_display }}</span>
+        <span class="md3-badge {% if company.provisioning_status == 'READY' %}badge-paid{% else %}badge-unpaid{% endif %}">{{ company.get_provisioning_status_display }}</span>
+        <code>{{ company.db_config.db_name }}</code>
+      </div>
+      <h2 class="h4 fw-bold mb-1">{{ company.name }}</h2>
+      <div class="small text-muted">{{ company.official_email }} • {{ company.phone|default:"—" }} • {{ company.country }}</div>
+    </div>
+    <div class="d-flex flex-wrap gap-2">
+      <a href="{% url 'platform_admin:company_edit' company.pk %}" class="md3-btn md3-btn-sm md3-btn-outlined">Edit Details</a>
+      <form method="post" action="{% url 'platform_admin:company_status' company.pk %}" class="d-inline">
+        {% csrf_token %}
+        {% if company.status != 'ACTIVE' %}
+        <button type="submit" name="status_action" value="activate" class="md3-btn md3-btn-sm md3-btn-tonal">Activate</button>
+        {% endif %}
+        {% if company.status == 'ACTIVE' %}
+        <button type="submit" name="status_action" value="suspend" class="md3-btn md3-btn-sm md3-btn-danger-outlined">Suspend</button>
+        {% endif %}
+        {% if company.status != 'INACTIVE' %}
+        <button type="submit" name="status_action" value="deactivate" class="md3-btn md3-btn-sm md3-btn-outlined">Deactivate</button>
+        {% endif %}
+      </form>
+      <form method="post" action="{% url 'platform_admin:backup_create' company.pk %}" class="d-inline">
+        {% csrf_token %}
+        <button type="submit" class="md3-btn md3-btn-sm md3-btn-primary">Trigger Backup</button>
+      </form>
+    </div>
+  </div>
+</div>
+
+<div class="row g-3 mb-4">
+  <div class="col-4"><div class="stat-card"><div><div class="stat-label">Tenant Users</div><div class="stat-value tabular-nums">{{ tenant_stats.users }}</div></div></div></div>
+  <div class="col-4"><div class="stat-card"><div><div class="stat-label">Tenant Hajis</div><div class="stat-value tabular-nums">{{ tenant_stats.hajis }}</div></div></div></div>
+  <div class="col-4"><div class="stat-card"><div><div class="stat-label">Media Storage (MB)</div><div class="stat-value tabular-nums">{{ tenant_stats.storage_mb }}</div></div></div></div>
+</div>
+
+<div class="row g-4">
+  <div class="col-12 col-lg-6">
+    <div class="md3-card mb-4">
+      <div class="md3-card-header"><h3 class="md3-card-title">Reset Company Admin Password</h3></div>
+      <div class="md3-card-body">
+        <form method="post" action="{% url 'platform_admin:company_reset_pw' company.pk %}" class="row g-2">
+          {% csrf_token %}
+          <div class="col-6"><label class="md3-field-label">Username</label>{{ reset_form.username }}</div>
+          <div class="col-6"><label class="md3-field-label">New Password</label>{{ reset_form.new_password }}</div>
+          <div class="col-12 text-end mt-2"><button type="submit" class="md3-btn md3-btn-sm md3-btn-primary">Reset Tenant Password</button></div>
+        </form>
+      </div>
+    </div>
+
+    <div class="md3-card">
+      <div class="md3-card-header"><h3 class="md3-card-title">Subscription Management</h3></div>
+      <div class="md3-card-body">
+        <form method="post" action="{% url 'platform_admin:company_subscription' company.pk %}" class="row g-2">
+          {% csrf_token %}
+          {% for field in sub_form %}
+          <div class="col-6"><label class="md3-field-label">{{ field.label }}</label>{{ field }}</div>
+          {% endfor %}
+          <div class="col-12 text-end mt-2"><button type="submit" class="md3-btn md3-btn-sm md3-btn-tonal">Save Subscription</button></div>
+        </form>
+      </div>
+    </div>
+  </div>
+
+  <div class="col-12 col-lg-6">
+    <div class="md3-card mb-4">
+      <div class="md3-card-header"><h3 class="md3-card-title">Verified Portal Domains</h3></div>
+      <div class="md3-card-body">
+        {% for d in company.domains.all %}
+        <div class="d-flex justify-content-between align-items-center py-2 border-bottom small">
+          <div><code>{{ d.domain }}</code> <span class="text-muted">({{ d.get_domain_type_display }})</span></div>
+          <div>{% if d.is_verified %}<span class="md3-badge badge-paid">Verified</span>{% else %}<span class="md3-badge badge-partial">Pending</span>{% endif %}</div>
+        </div>
+        {% endfor %}
+      </div>
+    </div>
+
+    <div class="md3-card">
+      <div class="md3-card-header"><h3 class="md3-card-title">Provisioning Logs</h3></div>
+      <div class="md3-card-body p-0">
+        <div class="list-group list-group-flush">
+          {% for pl in company.provisioning_logs.all %}
+          <div class="list-group-item px-3 py-2 small">
+            <div class="d-flex justify-content-between"><strong>{{ pl.step }}</strong><span class="badge bg-light text-dark">{{ pl.status }}</span></div>
+            <div class="text-muted">{{ pl.message }}</div>
+          </div>
+          {% endfor %}
+        </div>
+      </div>
+    </div>
+  </div>
+</div>
+{% endblock %}

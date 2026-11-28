@@ -1,0 +1,33 @@
+{% extends 'platform/base.html' %}
+{% block title %}Platform Audit Logs{% endblock %}
+{% block page_heading %}Platform Audit Logs{% endblock %}
+{% block content %}
+<div class="md3-card mb-3"><div class="md3-card-body py-3">
+  <form method="get" class="d-flex gap-2">
+    <input type="text" name="q" value="{{ q }}" class="md3-input" placeholder="Search admin, action, target, details...">
+    <button type="submit" class="md3-btn md3-btn-primary">Search</button>
+  </form>
+</div></div>
+<div class="md3-card overflow-hidden">
+  <div class="table-responsive">
+    <table class="md3-table">
+      <thead><tr><th>Time</th><th>Platform Admin</th><th>Action</th><th>Target</th><th>Details</th><th>IP</th></tr></thead>
+      <tbody>
+        {% for l in page_obj %}
+        <tr>
+          <td class="tabular-nums small">{{ l.timestamp|date:"d-M-Y H:i:s" }}</td>
+          <td class="fw-semibold">{{ l.admin_username }}</td>
+          <td><span class="md3-badge badge-neutral">{{ l.action }}</span></td>
+          <td class="small">{{ l.target_type }}: {{ l.target_repr }}</td>
+          <td class="small text-muted">{{ l.details|default:"—" }}</td>
+          <td class="tabular-nums small">{{ l.ip_address|default:"—" }}</td>
+        </tr>
+        {% empty %}
+        <tr><td colspan="6" class="text-center py-4 text-muted">No audit logs found.</td></tr>
+        {% endfor %}
+      </tbody>
+    </table>
+  </div>
+</div>
+{% include 'components/pagination.html' %}
+{% endblock %}

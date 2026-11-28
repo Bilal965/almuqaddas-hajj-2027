@@ -1,0 +1,83 @@
+{% extends 'platform/base.html' %}
+{% load crm_filters %}
+{% block title %}Platform Dashboard{% endblock %}
+{% block page_heading %}Platform Dashboard{% endblock %}
+
+{% block content %}
+<div class="row g-3 mb-4">
+  <div class="col-6 col-md-4 col-xl-3">
+    <div class="stat-card"><div><div class="stat-label">Total Registered Companies</div><div class="stat-value tabular-nums">{{ total_companies }}</div></div><div class="stat-icon stat-icon-primary"><span class="material-symbols-outlined">domain</span></div></div>
+  </div>
+  <div class="col-6 col-md-4 col-xl-3">
+    <div class="stat-card"><div><div class="stat-label">Active Companies</div><div class="stat-value tabular-nums text-success">{{ active_companies }}</div></div><div class="stat-icon stat-icon-success"><span class="material-symbols-outlined">check_circle</span></div></div>
+  </div>
+  <div class="col-6 col-md-4 col-xl-3">
+    <div class="stat-card"><div><div class="stat-label">Suspended Companies</div><div class="stat-value tabular-nums text-danger">{{ suspended_companies }}</div></div><div class="stat-icon stat-icon-danger"><span class="material-symbols-outlined">pause_circle</span></div></div>
+  </div>
+  <div class="col-6 col-md-4 col-xl-3">
+    <div class="stat-card"><div><div class="stat-label">Total Tenant Databases</div><div class="stat-value tabular-nums">{{ total_tenant_dbs }}</div></div><div class="stat-icon stat-icon-primary"><span class="material-symbols-outlined">database</span></div></div>
+  </div>
+  <div class="col-6 col-md-4 col-xl-4">
+    <div class="stat-card"><div><div class="stat-label">Total Registered Users (Platform)</div><div class="stat-value tabular-nums">{{ total_users_across_platform }}</div></div><div class="stat-icon stat-icon-primary"><span class="material-symbols-outlined">manage_accounts</span></div></div>
+  </div>
+  <div class="col-6 col-md-4 col-xl-4">
+    <div class="stat-card"><div><div class="stat-label">Total Hajis Across Platform</div><div class="stat-value tabular-nums">{{ total_hajis_across_platform }}</div></div><div class="stat-icon stat-icon-primary"><span class="material-symbols-outlined">groups</span></div></div>
+  </div>
+  <div class="col-12 col-md-4 col-xl-4">
+    <div class="stat-card"><div><div class="stat-label">Subscription Revenue</div><div class="stat-value tabular-nums text-success">{{ subscription_revenue|inr }}</div></div><div class="stat-icon stat-icon-success"><span class="material-symbols-outlined">payments</span></div></div>
+  </div>
+</div>
+
+<div class="row g-4">
+  <div class="col-12 col-lg-7">
+    <div class="md3-card overflow-hidden">
+      <div class="md3-card-header">
+        <h2 class="md3-card-title"><span class="material-symbols-outlined">domain</span><span>Registered Companies</span></h2>
+        <a href="{% url 'platform_admin:companies' %}" class="md3-btn md3-btn-sm md3-btn-outlined">View All</a>
+      </div>
+      <div class="table-responsive">
+        <table class="md3-table">
+          <thead><tr><th>Company</th><th>Database</th><th>Plan</th><th>Status</th><th class="text-end">Action</th></tr></thead>
+          <tbody>
+            {% for c in recent_companies %}
+            <tr>
+              <td><a href="{% url 'platform_admin:company_detail' c.pk %}" class="fw-bold text-decoration-none">{{ c.name }}</a><div class="small text-muted">{{ c.subdomain }}.{{ platform_settings.platform_domain }}</div></td>
+              <td><code>{{ c.db_config.db_name }}</code></td>
+              <td>{% if c.subscription %}{{ c.subscription.plan.name }}{% else %}—{% endif %}</td>
+              <td><span class="md3-badge {% if c.status == 'ACTIVE' %}badge-paid{% elif c.status == 'SUSPENDED' %}badge-unpaid{% else %}badge-neutral{% endif %}">{{ c.get_status_display }}</span></td>
+              <td class="text-end"><a href="{% url 'platform_admin:company_detail' c.pk %}" class="md3-btn md3-btn-sm md3-btn-outlined">Manage</a></td>
+            </tr>
+            {% empty %}
+            <tr><td colspan="5" class="text-center py-4 text-muted">No companies provisioned yet.</td></tr>
+            {% endfor %}
+          </tbody>
+        </table>
+      </div>
+    </div>
+  </div>
+
+  <div class="col-12 col-lg-5">
+    <div class="md3-card overflow-hidden">
+      <div class="md3-card-header">
+        <h2 class="md3-card-title"><span class="material-symbols-outlined">policy</span><span>Platform Audit Logs</span></h2>
+        <a href="{% url 'platform_admin:audit_logs' %}" class="md3-btn md3-btn-sm md3-btn-outlined">All Logs</a>
+      </div>
+      <div class="md3-card-body p-0">
+        <div class="list-group list-group-flush">
+          {% for l in recent_logs %}
+          <div class="list-group-item px-3 py-2 small">
+            <div class="d-flex justify-content-between">
+              <strong>{{ l.action }}</strong>
+              <span class="text-muted tabular-nums">{{ l.timestamp|date:"d-M H:i" }}</span>
+            </div>
+            <div class="text-muted">{{ l.target_repr }} • by {{ l.admin_username }}</div>
+          </div>
+          {% empty %}
+          <div class="p-4 text-center text-muted small">No platform logs yet.</div>
+          {% endfor %}
+        </div>
+      </div>
+    </div>
+  </div>
+</div>
+{% endblock %}

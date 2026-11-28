@@ -1,0 +1,134 @@
+{% extends 'base.html' %}
+{% block title %}{{ page_title }} — {{ crm_company_name }}{% endblock %}
+{% block page_heading %}{{ page_title }}{% endblock %}
+
+{% block content %}
+<div class="md3-card mb-3">
+  <div class="md3-card-body py-3">
+    <form id="hajiFilterForm" method="get" data-ajax-url="{% url 'hajis:search_ajax' %}" class="row g-2 align-items-end">
+      <input type="hidden" name="view" value="{{ view_mode }}">
+      <div class="col-12 col-md-4 col-lg-3">
+        <label for="hajiSearchInput" class="md3-field-label">Search Haji</label>
+        <input id="hajiSearchInput" type="text" name="q" value="{{ filters.q }}" class="md3-input" placeholder="Name, surname, passport, mobile...">
+      </div>
+      <div class="col-6 col-md-4 col-lg-2">
+        <label class="md3-field-label">Package</label>
+        <select name="package" class="md3-select">
+          <option value="">All Packages</option>
+          {% for p in packages %}
+          <option value="{{ p.pk }}" {% if filters.package == p.pk|stringformat:"s" %}selected{% endif %}>{{ p.name }}</option>
+          {% endfor %}
+        </select>
+      </div>
+      <div class="col-6 col-md-4 col-lg-2">
+        <label class="md3-field-label">Agent</label>
+        <select name="agent" class="md3-select">
+          <option value="">All Agents</option>
+          {% for ag in agents %}
+          <option value="{{ ag.pk }}" {% if filters.agent == ag.pk|stringformat:"s" %}selected{% endif %}>{{ ag.name }} ({{ ag.agent_id }})</option>
+          {% endfor %}
+        </select>
+      </div>
+      <div class="col-6 col-md-4 col-lg-2">
+        <label class="md3-field-label">Room Sharing</label>
+        <select name="room_sharing" class="md3-select">
+          <option value="">All Sharing</option>
+          {% for val, label in room_sharing_choices %}
+          <option value="{{ val }}" {% if filters.room_sharing == val %}selected{% endif %}>{{ label }}</option>
+          {% endfor %}
+        </select>
+      </div>
+      <div class="col-6 col-md-4 col-lg-2">
+        <label class="md3-field-label">Booking Date</label>
+        <input type="date" name="booking_date" value="{{ filters.booking_date }}" class="md3-input">
+      </div>
+      <div class="col-6 col-md-4 col-lg-2">
+        <label class="md3-field-label">Payment Status</label>
+        <select name="payment_status" class="md3-select">
+          <option value="">All Statuses</option>
+          <option value="PENDING_ALL" {% if filters.payment_status == 'PENDING_ALL' %}selected{% endif %}>Pending (Unpaid + Partial)</option>
+          {% for val, label in payment_status_choices %}
+          <option value="{{ val }}" {% if filters.payment_status == val %}selected{% endif %}>{{ label }}</option>
+          {% endfor %}
+        </select>
+      </div>
+      <div class="col-12 col-md-4 col-lg-1 d-grid">
+        <button type="submit" class="md3-btn md3-btn-primary">Filter</button>
+      </div>
+
+      {% if request.user.can_view_sensitive_identity %}
+      <div class="col-6 col-md-3 col-lg-2">
+        <label class="md3-field-label">Passport Status</label>
+        <select name="passport_status" class="md3-select">
+          <option value="">All Passports</option>
+          <option value="EXPIRED" {% if filters.passport_status == 'EXPIRED' %}selected{% endif %}>Expired</option>
+          <option value="EXPIRING_3M" {% if filters.passport_status == 'EXPIRING_3M' %}selected{% endif %}>Expiring &le; 3M</option>
+          <option value="EXPIRING_6M" {% if filters.passport_status == 'EXPIRING_6M' %}selected{% endif %}>Expiring &le; 6M</option>
+          <option value="MISSING" {% if filters.passport_status == 'MISSING' %}selected{% endif %}>Missing Info</option>
+          <option value="VALID" {% if filters.passport_status == 'VALID' %}selected{% endif %}>Valid (&gt; 6M)</option>
+        </select>
+      </div>
+      {% endif %}
+      <div class="col-6 col-md-3 col-lg-2">
+        <label class="md3-field-label">Departure Place</label>
+        <input type="text" name="departure_place" value="{{ filters.departure_place }}" class="md3-input" placeholder="Origin city/airport">
+      </div>
+      <div class="col-6 col-md-3 col-lg-2">
+        <label class="md3-field-label">Arrival Place</label>
+        <input type="text" name="arrival_place" value="{{ filters.arrival_place }}" class="md3-input" placeholder="Destination city/airport">
+      </div>
+      <div class="col-6 col-md-3 col-lg-2">
+        <label class="md3-field-label">Tentative Departure</label>
+        <input type="date" name="tentative_departure_date" value="{{ filters.tentative_departure_date }}" class="md3-input">
+      </div>
+      <div class="col-6 col-md-3 col-lg-2">
+        <label class="md3-field-label">Tentative Arrival</label>
+        <input type="date" name="tentative_arrival_date" value="{{ filters.tentative_arrival_date }}" class="md3-input">
+      </div>
+      <div class="col-6 col-md-3 col-lg-2 d-flex align-items-end">
+        <a href="{% url 'hajis:list' %}" class="md3-btn md3-btn-outlined w-100">Reset Filters</a>
+      </div>
+    </form>
+  </div>
+</div>
+
+<div class="d-flex justify-content-between align-items-center flex-wrap gap-2 mb-3">
+  <div class="d-flex align-items-center gap-2">
+    <span id="hajiResultsCount" class="md3-badge badge-neutral tabular-nums">{{ page_obj.paginator.count }} record(s)</span>
+  </div>
+  <div class="d-flex align-items-center flex-wrap gap-2">
+    <a href="{% url 'hajis:export_excel' %}?{{ request.GET.urlencode }}" class="md3-btn md3-btn-sm md3-btn-tonal">
+      <span class="material-symbols-outlined" style="font-size: 16px;">table_view</span>
+      <span>Export Excel</span>
+    </a>
+    <a href="{% url 'hajis:export_pdf' %}?{{ request.GET.urlencode }}" class="md3-btn md3-btn-sm md3-btn-outlined">
+      <span class="material-symbols-outlined" style="font-size: 16px;">picture_as_pdf</span>
+      <span>Export PDF</span>
+    </a>
+    <a href="?{% for k,v in request.GET.items %}{% if k != 'view' and k != 'page' %}{{ k }}={{ v|urlencode }}&{% endif %}{% endfor %}view=cards"
+       class="md3-btn md3-btn-sm {% if view_mode == 'cards' %}md3-btn-tonal{% else %}md3-btn-outlined{% endif %}">
+      <span class="material-symbols-outlined" style="font-size: 16px;">grid_view</span>
+      <span>Cards</span>
+    </a>
+    <a href="?{% for k,v in request.GET.items %}{% if k != 'view' and k != 'page' %}{{ k }}={{ v|urlencode }}&{% endif %}{% endfor %}view=table"
+       class="md3-btn md3-btn-sm {% if view_mode == 'table' %}md3-btn-tonal{% else %}md3-btn-outlined{% endif %}">
+      <span class="material-symbols-outlined" style="font-size: 16px;">table_rows</span>
+      <span>Table</span>
+    </a>
+    {% if request.user.can_manage_hajis %}
+    <a href="{% url 'hajis:create' %}" class="md3-btn md3-btn-sm md3-btn-primary">
+      <span class="material-symbols-outlined" style="font-size: 16px;">person_add</span>
+      <span>Add New Haji</span>
+    </a>
+    {% endif %}
+  </div>
+</div>
+
+<div id="hajiResultsContainer">
+  {% if view_mode == 'table' %}
+    {% include 'components/haji_table_rows.html' %}
+  {% else %}
+    {% include 'components/haji_cards_grid.html' %}
+  {% endif %}
+</div>
+{% endblock %}

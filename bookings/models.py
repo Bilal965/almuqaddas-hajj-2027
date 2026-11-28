@@ -43,6 +43,14 @@ class Booking(models.Model):
         on_delete=models.PROTECT,
         related_name='bookings',
     )
+    agent = models.ForeignKey(
+        'agents.Agent',
+        on_delete=models.PROTECT,
+        null=True,
+        blank=True,
+        related_name='bookings',
+    )
+    agent_assigned_at = models.DateTimeField(null=True, blank=True)
 
     # Historical snapshots so package master rate updates never alter past bookings
     package_name_snapshot = models.CharField(max_length=150, db_index=True)
