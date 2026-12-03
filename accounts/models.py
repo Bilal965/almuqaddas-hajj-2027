@@ -110,6 +110,10 @@ class CustomUser(AbstractUser):
         return self.is_company_admin or self.role in (self.ROLE_MANAGER, self.ROLE_BOOKING_STAFF)
 
     @property
+    def can_bulk_import(self):
+        return self.can_manage_hajis
+
+    @property
     def can_manage_operations(self):
         """Allows updating travel schedules, Aadhaar/PAN verification, vaccination, and welcome kit."""
         return self.is_company_admin or self.role in (
@@ -219,6 +223,7 @@ class CompanySettings(models.Model):
     financial_year = models.CharField(max_length=20, default='2026-2027')
     default_country = models.CharField(max_length=100, default='India')
     max_upload_mb = models.PositiveIntegerField(default=5)
+    max_bulk_import_rows = models.PositiveIntegerField(default=2000)
 
     updated_at = models.DateTimeField(auto_now=True)
 

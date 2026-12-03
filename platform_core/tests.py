@@ -5,11 +5,12 @@ from django.urls import reverse
 
 from accounts.models import CompanySettings, CustomUser
 from agents.models import Agent
+from django.test import override_settings
 from hajis.models import Haji
 from packages.models import Package
 from platform_core.database_management import backup_tenant_database, ensure_tenant_connection, restore_tenant_database
 from platform_core.domain_management import add_company_domain
-from platform_core.models import Company, PlatformAdmin, TenantDomain
+from platform_core.models import Company, GlobalPlatformSettings, PlatformAdmin, TenantDomain
 from platform_core.tenant_provisioning import TenantProvisioningService
 from subscriptions.models import CompanySubscription, SubscriptionPlan
 from tenant_core.state import use_tenant
@@ -181,3 +182,101 @@ class PlatformMultiTenantIsolationTests(MultiTenantTestCase):
         with use_tenant(self.company):
             self.assertEqual(Haji.objects.count(), 1)
             self.assertEqual(Haji.objects.first().full_name, 'Backup')
+
+    def test_production_domain_provisioning_and_full_tenant_haji_workflow(self):
+        # Configure platform_domain like production (crm.teamalmuqaddas.tech) & dynamic ALLOWED_HOSTS
+        cfg = GlobalPlatformSettings.get_solo()
+        cfg.platform_domain = 'crm.teamalmuqaddas.tech'
+        cfg.save()
+
+        with override_settings(
+            ALLOWED_HOSTS=['localhost', '127.0.0.1', '.localhost', 'crm.teamalmuqaddas.tech', '.crm.teamalmuqaddas.tech']
+        ):
+            # 1. Super Admin login
+            self.client.defaults['HTTP_HOST'] = 'crm.teamalmuqaddas.tech'
+            login_resp = self.client.post(
+                reverse('platform_admin:login'),
+                {'identifier': 'platform_owner', 'password': 'PlatformPass123!'},
+            )
+            self.assertRedirects(login_resp, reverse('platform_admin:dashboard'))
+
+            # 2. Provision new company -> subdomain should generate safar.crm.teamalmuqaddas.tech
+            prov_resp = self.client.post(
+                reverse('platform_admin:company_create'),
+                {
+                    'name': 'Safar-e-Baitullah Tours',
+                    'short_name': 'Safar Tours',
+                    'slug': 'safar_tours',
+                    'subdomain': 'safar',
+                    'official_email': 'ops@safar.local',
+                    'country': 'India',
+                    'plan': self.plan.pk,
+                    'subscription_status': CompanySubscription.STATUS_ACTIVE,
+                    'primary_color': '#0F3D7A',
+                    'secondary_color': '#1E293B',
+                    'admin_username': 'safar_admin',
+                    'admin_password': 'SafarPassword123!',
+                },
+            )
+            comp = Company.objects.get(slug='safar_tours')
+            self.assertRedirects(prov_resp, reverse('platform_admin:company_detail', kwargs={'pk': comp.pk}))
+
+            # 3-6. Verify Master DB registration, physical DB, migrations, domain, & tenant admin
+            self.assertEqual(comp.status, Company.STATUS_ACTIVE)
+            self.assertEqual(comp.provisioning_status, Company.PROVISION_READY)
+            self.assertTrue(
+                TenantDomain.objects.filter(
+                    company=comp, domain='safar.crm.teamalmuqaddas.tech', is_active=True, is_verified=True
+                ).exists()
+            )
+            with use_tenant(comp):
+                self.assertTrue(CustomUser.objects.filter(username='safar_admin', role=CustomUser.ROLE_COMPANY_ADMIN).exists())
+                ag = Agent.objects.create(name='Safar Lead Agent', contact_number='+91 9820011223')
+                pkg = Package.objects.create(
+                    name='Safar Economy',
+                    category=Package.CATEGORY_ECONOMY,
+                    duration='15 Days',
+                    standard_rate=Decimal('250000.00'),
+                )
+
+            # 7. Unknown subdomain under .crm.teamalmuqaddas.tech shows clean 404 (not crash)
+            self.client.defaults['HTTP_HOST'] = 'missing.crm.teamalmuqaddas.tech'
+            missing_res = self.client.get('/')
+            self.assertEqual(missing_res.status_code, 404)
+
+            # 8. Open generated subdomain & login as tenant admin
+            self.client.defaults['HTTP_HOST'] = 'safar.crm.teamalmuqaddas.tech'
+            t_login = self.client.post(
+                reverse('accounts:login'),
+                {'identifier': 'safar_admin', 'password': 'SafarPassword123!'},
+            )
+            self.assertRedirects(t_login, reverse('dashboard'))
+
+            # 9. Create a test Haji record on the new subdomain
+            haji_res = self.client.post(
+                reverse('hajis:create'),
+                {
+                    'full_name': 'Tariq',
+                    'surname': 'Aziz',
+                    'contact_number': '+91 9820033445',
+                    'city': 'Mumbai',
+                    'country': 'India',
+                    'passport_number': 'Z7778889',
+                    'pan_number': 'TARIQ1234A',
+                    'aadhaar_number': '777788889999',
+                    'agent': ag.pk,
+                    'package': pkg.pk,
+                    'package_rate': '250000.00',
+                    'agreement_amount': '245000.00',
+                    'room_sharing': '4 Sharing (Quad)',
+                    'booking_date': '2026-11-30',
+                },
+            )
+            # 10. Confirm stored ONLY in safar_tours tenant DB, NOT in self.company DB
+            with use_tenant(comp):
+                created = Haji.objects.get(surname='Aziz')
+                self.assertEqual(created.assigned_agent.pk, ag.pk)
+                created_pk = created.pk
+            self.assertRedirects(haji_res, reverse('hajis:detail', kwargs={'pk': created_pk}))
+            with use_tenant(self.company):
+                self.assertFalse(Haji.objects.filter(surname='Aziz').exists())

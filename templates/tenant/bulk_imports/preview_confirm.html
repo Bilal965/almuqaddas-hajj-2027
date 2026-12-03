@@ -1,0 +1,331 @@
+{% extends 'base.html' %}
+{% block title %}Preview &amp; Confirm Import {{ batch.batch_code }} — {{ crm_company_name }}{% endblock %}
+{% block page_heading %}Import Preview &amp; Confirmation — {{ batch.batch_code }}{% endblock %}
+
+{% block content %}
+<!-- File Summary Banner -->
+<div class="md3-card mb-4">
+  <div class="md3-card-body">
+    <div class="d-flex flex-wrap align-items-center justify-content-between gap-3">
+      <div>
+        <div class="d-flex align-items-center gap-2 mb-1">
+          <span class="md3-badge badge-neutral">{{ batch.batch_code }}</span>
+          <span class="md3-badge badge-overpaid">{{ batch.file_format|upper }}</span>
+          <h2 class="h5 mb-0 fw-bold">{{ batch.original_filename }}</h2>
+        </div>
+        <div class="text-muted small">
+          Size: {{ batch.file_size|filesizeformat }} · Columns detected: <strong>{{ batch.total_columns }}</strong> · Rows detected: <strong>{{ batch.total_rows }}</strong>
+        </div>
+      </div>
+      <div class="d-flex flex-wrap gap-2">
+        <a href="{% url 'bulk_imports:error_report' batch.pk %}?format=xlsx" class="md3-btn md3-btn-sm md3-btn-outlined">
+          <span class="material-symbols-outlined" style="font-size: 17px;">download</span>
+          <span>Error Report (.xlsx)</span>
+        </a>
+        <a href="{% url 'bulk_imports:error_report' batch.pk %}?format=csv" class="md3-btn md3-btn-sm md3-btn-outlined">
+          <span class="material-symbols-outlined" style="font-size: 17px;">csv</span>
+          <span>Error Report (.csv)</span>
+        </a>
+        <a href="{% url 'bulk_imports:upload' %}" class="md3-btn md3-btn-sm md3-btn-tonal">
+          <span class="material-symbols-outlined" style="font-size: 17px;">upload_file</span>
+          <span>Upload Another</span>
+        </a>
+      </div>
+    </div>
+  </div>
+</div>
+
+<!-- Clickable Validation KPI Filter Cards -->
+<div class="row g-3 mb-4">
+  <div class="col-6 col-md">
+    <a href="?category=ALL" class="text-decoration-none">
+      <div class="md3-card h-100 {% if category_filter == 'ALL' %}border border-2 border-primary{% endif %}">
+        <div class="md3-card-body py-3">
+          <div class="text-muted small">Total Rows Detected</div>
+          <div class="h3 fw-bold mb-0 tabular-nums">{{ batch.total_rows }}</div>
+        </div>
+      </div>
+    </a>
+  </div>
+  <div class="col-6 col-md">
+    <a href="?category=READY" class="text-decoration-none">
+      <div class="md3-card h-100 {% if category_filter == 'READY' %}border border-2 border-success{% endif %}">
+        <div class="md3-card-body py-3">
+          <div class="text-muted small">Ready to Import</div>
+          <div class="h3 fw-bold text-success mb-0 tabular-nums">{{ batch.ready_count }}</div>
+        </div>
+      </div>
+    </a>
+  </div>
+  <div class="col-6 col-md">
+    <a href="?category=DUPLICATE" class="text-decoration-none">
+      <div class="md3-card h-100 {% if category_filter == 'DUPLICATE' %}border border-2 border-warning{% endif %}">
+        <div class="md3-card-body py-3">
+          <div class="text-muted small">Duplicates Skipped</div>
+          <div class="h3 fw-bold text-warning mb-0 tabular-nums">{{ batch.duplicate_count }}</div>
+        </div>
+      </div>
+    </a>
+  </div>
+  <div class="col-6 col-md">
+    <a href="?category=ERROR" class="text-decoration-none">
+      <div class="md3-card h-100 {% if category_filter == 'ERROR' %}border border-2 border-danger{% endif %}">
+        <div class="md3-card-body py-3">
+          <div class="text-muted small">Validation Errors</div>
+          <div class="h3 fw-bold text-danger mb-0 tabular-nums">{{ batch.error_count }}</div>
+        </div>
+      </div>
+    </a>
+  </div>
+  <div class="col-12 col-md">
+    <a href="?category=NEEDS_REVIEW" class="text-decoration-none">
+      <div class="md3-card h-100 {% if category_filter == 'NEEDS_REVIEW' %}border border-2 border-info{% endif %}">
+        <div class="md3-card-body py-3">
+          <div class="text-muted small">Needs Review</div>
+          <div class="h3 fw-bold text-info mb-0 tabular-nums">{{ batch.needs_review_count }}</div>
+        </div>
+      </div>
+    </a>
+  </div>
+</div>
+
+<!-- Collapsible Column Mapping & Agent/Package Overrides -->
+<div class="md3-card mb-4">
+  <div class="md3-card-header">
+    <h3 class="md3-card-title">
+      <span class="material-symbols-outlined">view_column</span>
+      <span>Column Mapping &amp; Agent / Package Resolution</span>
+    </h3>
+    <button type="button" class="md3-btn md3-btn-sm md3-btn-tonal" data-bs-toggle="collapse" data-bs-target="#mappingEditorCollapse">
+      Adjust Column Mapping / Overrides
+    </button>
+  </div>
+  <div class="collapse {% if batch.needs_review_count > 0 or batch.error_count > 0 %}show{% endif %}" id="mappingEditorCollapse">
+    <div class="md3-card-body">
+      <form method="post">
+        {% csrf_token %}
+        <input type="hidden" name="action" value="update_mapping">
+
+        <div class="row g-3 mb-4">
+          <div class="col-12 col-md-6">
+            <label class="md3-field-label">Default Active Agent (when row Agent is blank)</label>
+            <select name="default_agent" class="md3-select">
+              <option value="">-- None --</option>
+              {% for ag in active_agents %}
+              <option value="{{ ag.pk }}" {% if batch.default_agent_id == ag.pk %}selected{% endif %}>{{ ag.agent_id }} — {{ ag.name }}</option>
+              {% endfor %}
+            </select>
+          </div>
+          <div class="col-12 col-md-6">
+            <label class="md3-field-label">Default Active Package (when row Package is blank)</label>
+            <select name="default_package" class="md3-select">
+              <option value="">-- None --</option>
+              {% for pkg in active_packages %}
+              <option value="{{ pkg.pk }}" {% if batch.default_package_id == pkg.pk %}selected{% endif %}>{{ pkg.name }} (₹{{ pkg.standard_rate }})</option>
+              {% endfor %}
+            </select>
+          </div>
+        </div>
+
+        {% if unresolved_agents or unresolved_packages %}
+        <div class="p-3 rounded-3 border mb-4" style="background: var(--md-sys-color-surface-container);">
+          <h4 class="h6 fw-bold mb-3">Manual Review Overrides (Unmatched Agents / Packages)</h4>
+          <div class="row g-3">
+            {% for label in unresolved_agents %}
+            <div class="col-12 col-md-6">
+              <input type="hidden" name="agent_override_label_{{ forloop.counter }}" value="{{ label }}">
+              <label class="md3-field-label">Map Agent "<strong>{{ label }}</strong>" &rarr;</label>
+              <select name="agent_override_target_{{ forloop.counter }}" class="md3-select">
+                <option value="">-- Select Active CRM Agent --</option>
+                {% for ag in active_agents %}
+                <option value="{{ ag.pk }}">{{ ag.agent_id }} — {{ ag.name }} ({{ ag.contact_number }})</option>
+                {% endfor %}
+              </select>
+            </div>
+            {% endfor %}
+            {% for label in unresolved_packages %}
+            <div class="col-12 col-md-6">
+              <input type="hidden" name="pkg_override_label_{{ forloop.counter }}" value="{{ label }}">
+              <label class="md3-field-label">Map Package "<strong>{{ label }}</strong>" &rarr;</label>
+              <select name="pkg_override_target_{{ forloop.counter }}" class="md3-select">
+                <option value="">-- Select Active CRM Package --</option>
+                {% for pkg in active_packages %}
+                <option value="{{ pkg.pk }}">{{ pkg.name }} (₹{{ pkg.standard_rate }})</option>
+                {% endfor %}
+              </select>
+            </div>
+            {% endfor %}
+          </div>
+        </div>
+        {% endif %}
+
+        <div class="table-responsive mb-3" style="max-height: 360px;">
+          <table class="table table-sm align-middle mb-0">
+            <thead class="table-light sticky-top">
+              <tr>
+                <th>Detected Excel / CSV Column</th>
+                <th>Mapped CRM Field</th>
+              </tr>
+            </thead>
+            <tbody>
+              {% for m in mapping_rows %}
+              <tr>
+                <td class="fw-semibold">{{ m.header }}</td>
+                <td>
+                  <select name="map_col_{{ m.index }}" class="md3-select form-select-sm">
+                    <option value="">-- Ignore Column --</option>
+                    {% for sec_name, fields in field_groups %}
+                    <optgroup label="{{ sec_name }}">
+                      {% for f in fields %}
+                      <option value="{{ f.key }}" {% if m.selected == f.key %}selected{% endif %}>{{ f.label }}{% if f.required %} *{% endif %}</option>
+                      {% endfor %}
+                    </optgroup>
+                    {% endfor %}
+                  </select>
+                </td>
+              </tr>
+              {% endfor %}
+            </tbody>
+          </table>
+        </div>
+        <div class="text-end">
+          <button type="submit" class="md3-btn md3-btn-tonal">
+            <span class="material-symbols-outlined" style="font-size: 18px;">refresh</span>
+            <span>Apply Mapping &amp; Re-Validate All Rows</span>
+          </button>
+        </div>
+      </form>
+    </div>
+  </div>
+</div>
+
+<!-- Preview Data Table -->
+<div class="md3-card mb-4">
+  <div class="md3-card-header">
+    <h3 class="md3-card-title">
+      <span class="material-symbols-outlined">table_view</span>
+      <span>Extracted Records Preview ({{ category_filter|title }})</span>
+    </h3>
+    <span class="text-muted small">Click Details to inspect Passport, PAN, Aadhaar &amp; validation messages</span>
+  </div>
+  <div class="table-responsive">
+    <table class="table table-hover align-middle mb-0 small">
+      <thead class="table-light">
+        <tr>
+          <th>Row #</th>
+          <th>Haji Name</th>
+          <th>Mobile</th>
+          <th>Passport</th>
+          <th>PAN</th>
+          <th>Aadhaar (Masked)</th>
+          <th>Agent</th>
+          <th>Package</th>
+          <th>Agreement Amt</th>
+          <th>Status</th>
+          <th>Details</th>
+        </tr>
+      </thead>
+      <tbody>
+        {% for row in page_obj %}
+        <tr>
+          <td class="tabular-nums fw-bold">#{{ row.row_number }}</td>
+          <td class="fw-semibold">{{ row.full_name|default:"—" }}</td>
+          <td class="tabular-nums">{{ row.contact_number|default:"—" }}</td>
+          <td class="tabular-nums">{{ row.passport_masked|default:"—" }}</td>
+          <td class="tabular-nums">{{ row.pan_masked|default:"—" }}</td>
+          <td class="tabular-nums">{{ row.aadhaar_masked|default:"—" }}</td>
+          <td>{{ row.agent_label|default:"—" }}</td>
+          <td>{{ row.package_name|default:"—" }}</td>
+          <td class="tabular-nums">{% if row.agreement_amount %}₹{{ row.agreement_amount }}{% else %}—{% endif %}</td>
+          <td>
+            {% if row.category == 'READY' %}
+              <span class="md3-badge badge-paid">Ready to Import</span>
+            {% elif row.category == 'DUPLICATE' %}
+              <span class="md3-badge badge-partial">Duplicate</span>
+            {% elif row.category == 'NEEDS_REVIEW' %}
+              <span class="md3-badge badge-overpaid">Needs Review</span>
+            {% else %}
+              <span class="md3-badge badge-unpaid">Error</span>
+            {% endif %}
+          </td>
+          <td>
+            <button type="button" class="btn btn-sm btn-outline-secondary" data-bs-toggle="collapse" data-bs-target="#rowDetails{{ row.pk }}">
+              Inspect
+            </button>
+          </td>
+        </tr>
+        <tr class="collapse" id="rowDetails{{ row.pk }}">
+          <td colspan="11" class="bg-light p-3">
+            <div class="row g-2">
+              <div class="col-md-4"><strong>Gender / DOB:</strong> {{ row.preview_masked_json.gender }} / {{ row.preview_masked_json.dob }}</div>
+              <div class="col-md-4"><strong>City / State / PIN:</strong> {{ row.preview_masked_json.city_state }}</div>
+              <div class="col-md-4"><strong>Advance Paid:</strong> {{ row.preview_masked_json.advance_amount }}</div>
+              <div class="col-md-4"><strong>Passport Expiry:</strong> {{ row.preview_masked_json.passport_expiry }}</div>
+              <div class="col-md-4"><strong>Travel Route:</strong> {{ row.preview_masked_json.departure }}</div>
+              <div class="col-md-4"><strong>Travel Dates:</strong> {{ row.preview_masked_json.travel_dates }}</div>
+            </div>
+            {% if row.errors_json %}
+            <div class="text-danger mt-2">
+              <strong>Blocking Errors / Duplicates:</strong> {{ row.errors_json|join:" | " }}
+            </div>
+            {% endif %}
+            {% if row.warnings_json %}
+            <div class="text-warning-emphasis mt-1">
+              <strong>Review Notes:</strong> {{ row.warnings_json|join:" | " }}
+            </div>
+            {% endif %}
+          </td>
+        </tr>
+        {% empty %}
+        <tr><td colspan="11" class="text-center py-4 text-muted">No rows match the selected filter.</td></tr>
+        {% endfor %}
+      </tbody>
+    </table>
+  </div>
+
+  {% if page_obj.has_other_pages %}
+  <div class="md3-card-body border-top d-flex justify-content-between align-items-center">
+    <span class="small text-muted">Page {{ page_obj.number }} of {{ page_obj.paginator.num_pages }}</span>
+    <div class="btn-group btn-group-sm">
+      {% if page_obj.has_previous %}
+      <a class="btn btn-outline-secondary" href="?category={{ category_filter }}&page={{ page_obj.previous_page_number }}">Previous</a>
+      {% endif %}
+      {% if page_obj.has_next %}
+      <a class="btn btn-outline-secondary" href="?category={{ category_filter }}&page={{ page_obj.next_page_number }}">Next</a>
+      {% endif %}
+    </div>
+  </div>
+  {% endif %}
+</div>
+
+<!-- Explicit Import Confirmation Card -->
+<div class="md3-card border border-2 border-primary">
+  <div class="md3-card-body">
+    <h3 class="h6 fw-bold mb-2">Confirm Bulk Haji Import</h3>
+    <p class="mb-3">
+      You are about to import <strong>{{ batch.ready_count }}</strong> valid Haji records into <strong>{{ crm_company_name }}</strong>.
+      Duplicates ({{ batch.duplicate_count }}), errors ({{ batch.error_count }}), and unresolved review rows ({{ batch.needs_review_count }}) will be skipped automatically.
+    </p>
+    <div class="d-flex flex-wrap align-items-center justify-content-between gap-3">
+      <form method="post" class="d-inline">
+        {% csrf_token %}
+        <input type="hidden" name="action" value="cancel">
+        <button type="submit" class="md3-btn md3-btn-outlined">Cancel Batch</button>
+      </form>
+
+      <form method="post" class="d-flex flex-wrap align-items-center gap-3">
+        {% csrf_token %}
+        <input type="hidden" name="action" value="confirm_import">
+        <label class="form-check-label d-flex align-items-center gap-2 small">
+          <input type="checkbox" name="confirm_checkbox" value="1" class="form-check-input" required>
+          <span>I confirm importing {{ batch.ready_count }} valid Haji records</span>
+        </label>
+        <button type="submit" class="md3-btn md3-btn-primary" {% if batch.ready_count == 0 %}disabled{% endif %}>
+          <span class="material-symbols-outlined" style="font-size: 18px;">check_circle</span>
+          <span>Confirm &amp; Start Import ({{ batch.ready_count }})</span>
+        </button>
+      </form>
+    </div>
+  </div>
+</div>
+{% endblock %}

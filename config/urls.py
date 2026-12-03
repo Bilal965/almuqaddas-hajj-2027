@@ -10,6 +10,7 @@ urlpatterns = [
     path('', dashboard_view, name='dashboard'),
     path('accounts/', include('accounts.urls')),
     path('agents/', include('agents.urls')),
+    path('hajis/import/', include('bulk_imports.urls')),
     path('hajis/', include('hajis.urls')),
     path('packages/', include('packages.urls')),
     path('bookings/', include('bookings.urls')),

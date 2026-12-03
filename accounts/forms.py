@@ -148,7 +148,8 @@ class CompanySettingsForm(forms.ModelForm):
             'invoice_logo', 'receipt_logo', 'invoice_header', 'receipt_header',
             'authorized_company_details', 'bank_details', 'receipt_footer_note', 'pdf_branding_note',
             # System Settings
-            'default_currency', 'date_format', 'time_zone', 'financial_year', 'default_country', 'max_upload_mb',
+            'default_currency', 'date_format', 'time_zone', 'financial_year', 'default_country',
+            'max_upload_mb', 'max_bulk_import_rows',
         ]
         widgets = {
             'company_name': forms.TextInput(attrs={'class': 'md3-input'}),
@@ -187,6 +188,7 @@ class CompanySettingsForm(forms.ModelForm):
             'financial_year': forms.TextInput(attrs={'class': 'md3-input'}),
             'default_country': forms.TextInput(attrs={'class': 'md3-input'}),
             'max_upload_mb': forms.NumberInput(attrs={'class': 'md3-input', 'min': '1', 'max': '20'}),
+            'max_bulk_import_rows': forms.NumberInput(attrs={'class': 'md3-input', 'min': '50', 'max': '50000'}),
         }
 
     def clean(self):

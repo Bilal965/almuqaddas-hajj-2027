@@ -1,4 +1,5 @@
-"""Forms and server-side validation for Haji registration and editing."""
+"""Forms and server-side validation for Haji registration, OCR verification, and editing."""
+import json
 import re
 from decimal import Decimal
 from django import forms
@@ -72,6 +73,12 @@ class HajiRegistrationForm(forms.Form):
         label='Full Name (First & Middle)',
         widget=forms.TextInput(attrs={'class': 'md3-input', 'placeholder': 'e.g. Mohammed Ahmed'}),
     )
+    given_name = forms.CharField(
+        max_length=150,
+        required=False,
+        label='Given Name (Passport)',
+        widget=forms.TextInput(attrs={'class': 'md3-input', 'placeholder': 'Given name from passport'}),
+    )
     surname = forms.CharField(
         max_length=100,
         label='Surname',
@@ -82,11 +89,41 @@ class HajiRegistrationForm(forms.Form):
         label='Date of Birth',
         widget=forms.DateInput(attrs={'class': 'md3-input', 'type': 'date'}),
     )
+    aadhaar_year_of_birth = forms.CharField(
+        max_length=4,
+        required=False,
+        label='Year of Birth (Aadhaar)',
+        widget=forms.TextInput(attrs={'class': 'md3-input', 'placeholder': 'e.g. 1985'}),
+    )
     place_of_birth = forms.CharField(
         max_length=150,
         required=False,
         label='Place of Birth',
         widget=forms.TextInput(attrs={'class': 'md3-input', 'placeholder': 'City / District / State'}),
+    )
+    gender = forms.ChoiceField(
+        required=False,
+        choices=(('', '— Select Gender —'), ('Male', 'Male'), ('Female', 'Female'), ('Other', 'Other')),
+        label='Gender',
+        widget=forms.Select(attrs={'class': 'md3-select'}),
+    )
+    nationality = forms.CharField(
+        max_length=100,
+        required=False,
+        label='Nationality',
+        widget=forms.TextInput(attrs={'class': 'md3-input', 'placeholder': 'e.g. India'}),
+    )
+    father_name = forms.CharField(
+        max_length=150,
+        required=False,
+        label="Father's Name",
+        widget=forms.TextInput(attrs={'class': 'md3-input', 'placeholder': "Father's full name"}),
+    )
+    parent_spouse_name = forms.CharField(
+        max_length=150,
+        required=False,
+        label='Parent / Spouse Name',
+        widget=forms.TextInput(attrs={'class': 'md3-input', 'placeholder': 'Parent or spouse name from passport'}),
     )
     contact_number = forms.CharField(
         max_length=20,
@@ -136,6 +173,12 @@ class HajiRegistrationForm(forms.Form):
         max_length=100,
         label='City',
         widget=forms.TextInput(attrs={'class': 'md3-input', 'placeholder': 'e.g. Mumbai'}),
+    )
+    district = forms.CharField(
+        max_length=100,
+        required=False,
+        label='District',
+        widget=forms.TextInput(attrs={'class': 'md3-input', 'placeholder': 'e.g. Mumbai City'}),
     )
     state = forms.CharField(
         max_length=100,
@@ -375,6 +418,21 @@ class HajiRegistrationForm(forms.Form):
         widget=forms.ClearableFileInput(attrs={'class': 'md3-file-input', 'accept': '.jpg,.jpeg,.png,.webp,.pdf'}),
     )
 
+    # OCR Draft & Staff Verification Tracking
+    draft_key = forms.CharField(
+        required=False,
+        widget=forms.HiddenInput(attrs={'id': 'id_draft_key'}),
+    )
+    ocr_verification_json = forms.CharField(
+        required=False,
+        widget=forms.HiddenInput(attrs={'id': 'id_ocr_verification_json'}),
+    )
+    confirm_ocr_identity = forms.BooleanField(
+        required=False,
+        label='I have reviewed and confirmed all OCR-extracted critical identity fields (Name, Passport Number, Date of Birth, PAN Number, Aadhaar Number).',
+        widget=forms.CheckboxInput(attrs={'class': 'md3-checkbox', 'id': 'id_confirm_ocr_identity'}),
+    )
+
     def __init__(self, *args, haji_instance=None, booking_instance=None, user=None, **kwargs):
         self.haji_instance = haji_instance
         self.booking_instance = booking_instance
@@ -402,9 +460,15 @@ class HajiRegistrationForm(forms.Form):
         if not self.is_bound and haji_instance is not None:
             self.initial.update({
                 'full_name': haji_instance.full_name,
+                'given_name': haji_instance.given_name,
                 'surname': haji_instance.surname,
                 'date_of_birth': haji_instance.date_of_birth,
+                'aadhaar_year_of_birth': haji_instance.aadhaar_year_of_birth,
                 'place_of_birth': haji_instance.place_of_birth,
+                'gender': haji_instance.gender,
+                'nationality': haji_instance.nationality,
+                'father_name': haji_instance.father_name,
+                'parent_spouse_name': haji_instance.parent_spouse_name,
                 'contact_number': haji_instance.contact_number,
                 'emergency_contact_number': haji_instance.emergency_contact_number,
                 'house_number': haji_instance.house_number,
@@ -412,6 +476,7 @@ class HajiRegistrationForm(forms.Form):
                 'street_building': haji_instance.street_building,
                 'area_locality': haji_instance.area_locality,
                 'city': haji_instance.city,
+                'district': haji_instance.district,
                 'state': haji_instance.state,
                 'pin_code': haji_instance.pin_code,
                 'country': haji_instance.country or 'India',
@@ -570,6 +635,24 @@ class HajiRegistrationForm(forms.Form):
                     self.verified_mimes[fname] = validate_uploaded_file(f, image_only=img_only)
                 except ValidationError as exc:
                     self.add_error(fname, exc)
+
+        # Require explicit staff confirmation if OCR populated any critical identity field that remains unconfirmed (AMBER)
+        raw_ver_json = (cleaned.get('ocr_verification_json') or '').strip()
+        if raw_ver_json:
+            try:
+                ver_map = json.loads(raw_ver_json)
+            except ValueError:
+                ver_map = {}
+            critical_fields = ('full_name', 'surname', 'passport_number', 'date_of_birth', 'pan_number', 'aadhaar_number')
+            unverified_critical = [
+                f for f in critical_fields
+                if isinstance(ver_map.get(f), dict) and ver_map[f].get('status') == 'AMBER'
+            ]
+            if unverified_critical and not cleaned.get('confirm_ocr_identity'):
+                self.add_error(
+                    'confirm_ocr_identity',
+                    'Please review and confirm all OCR-extracted critical identity details before submitting.',
+                )
         return cleaned
 
 

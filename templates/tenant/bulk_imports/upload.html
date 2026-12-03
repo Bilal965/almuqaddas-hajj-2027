@@ -1,0 +1,205 @@
+{% extends 'base.html' %}
+{% block title %}Import Hajis from Excel / CSV — {{ crm_company_name }}{% endblock %}
+{% block page_heading %}Import Hajis from Excel / CSV{% endblock %}
+
+{% block content %}
+<div class="row g-4">
+  <!-- Main Upload Card -->
+  <div class="col-12 col-xl-8">
+    <div class="md3-card">
+      <div class="md3-card-header">
+        <div>
+          <h2 class="md3-card-title">
+            <span class="material-symbols-outlined">upload_file</span>
+            <span>Import Hajis from Excel / CSV</span>
+          </h2>
+          <p class="text-muted small mb-0 mt-1">
+            Upload `.xlsx`, `.xls`, or `.csv` files with Haji personal, passport, PAN, Aadhaar, agent, package, travel, and advance payment columns.
+          </p>
+        </div>
+        <div class="d-flex flex-wrap gap-2">
+          <a href="{% url 'bulk_imports:template_xlsx' %}" class="md3-btn md3-btn-sm md3-btn-tonal">
+            <span class="material-symbols-outlined" style="font-size: 18px;">download</span>
+            <span>Sample Excel (.xlsx)</span>
+          </a>
+          <a href="{% url 'bulk_imports:template_csv' %}" class="md3-btn md3-btn-sm md3-btn-outlined">
+            <span class="material-symbols-outlined" style="font-size: 18px;">csv</span>
+            <span>Sample CSV (.csv)</span>
+          </a>
+        </div>
+      </div>
+
+      <div class="md3-card-body">
+        <form method="post" enctype="multipart/form-data" id="bulkImportUploadForm">
+          {% csrf_token %}
+
+          <!-- Drag & Drop Zone -->
+          <div id="bulkDropZone"
+               class="rounded-4 border-2 p-4 p-md-5 text-center mb-4"
+               style="border: 2px dashed var(--md-sys-color-outline, #79747E); background: var(--md-sys-color-surface-container, #F3EDF7); cursor: pointer; transition: border-color .2s, background-color .2s;">
+            <span class="material-symbols-outlined mb-2" style="font-size: 46px; color: var(--md-sys-color-primary);">cloud_upload</span>
+            <h3 class="h6 fw-bold mb-1">Drag &amp; drop your Excel or CSV file here</h3>
+            <p class="text-muted small mb-3">
+              Supported formats: <strong>.xlsx</strong>, <strong>.xls</strong> (97-2003), <strong>.csv</strong> · Max 10 MB · Max {{ settings_obj.max_bulk_import_rows }} rows
+            </p>
+            <input type="file" name="import_file" id="bulkFileInput" accept=".xlsx,.xls,.csv" class="d-none" required>
+            <button type="button" id="bulkBrowseBtn" class="md3-btn md3-btn-tonal">
+              <span class="material-symbols-outlined" style="font-size: 18px;">folder_open</span>
+              <span>Browse Files</span>
+            </button>
+
+            <!-- Live Selected File Meta Preview -->
+            <div id="bulkFileMeta" class="d-none mt-4 p-3 rounded-3 border text-start bg-white">
+              <div class="d-flex flex-wrap align-items-center justify-content-between gap-2">
+                <div class="d-flex align-items-center gap-2 min-w-0">
+                  <span class="material-symbols-outlined text-success">description</span>
+                  <div class="min-w-0">
+                    <div class="fw-bold text-truncate" id="bulkMetaName">-</div>
+                    <div class="text-muted small" id="bulkMetaSize">-</div>
+                  </div>
+                </div>
+                <span class="md3-badge badge-paid" id="bulkMetaStatus">Ready to Upload</span>
+              </div>
+            </div>
+          </div>
+
+          <!-- Optional Batch Defaults -->
+          <div class="row g-3 mb-4">
+            <div class="col-12 col-md-6">
+              <label class="md3-field-label" for="id_default_agent">Default Agent (Optional fallback when row Agent is blank)</label>
+              <select name="default_agent" id="id_default_agent" class="md3-select">
+                <option value="">-- Detect from Excel/CSV column --</option>
+                {% for ag in active_agents %}
+                <option value="{{ ag.pk }}">{{ ag.agent_id }} — {{ ag.name }} ({{ ag.contact_number }})</option>
+                {% endfor %}
+              </select>
+            </div>
+            <div class="col-12 col-md-6">
+              <label class="md3-field-label" for="id_default_package">Default Package (Optional fallback when row Package is blank)</label>
+              <select name="default_package" id="id_default_package" class="md3-select">
+                <option value="">-- Detect from Excel/CSV column --</option>
+                {% for pkg in active_packages %}
+                <option value="{{ pkg.pk }}">{{ pkg.name }} (₹{{ pkg.standard_rate }})</option>
+                {% endfor %}
+              </select>
+            </div>
+          </div>
+
+          <div class="d-flex flex-wrap align-items-center justify-content-between gap-3 pt-3 border-top">
+            <div class="small text-muted">
+              <span class="material-symbols-outlined align-middle" style="font-size: 16px;">verified_user</span>
+              Records are validated and previewed first — nothing is imported until you confirm.
+            </div>
+            <button type="submit" id="bulkUploadSubmitBtn" class="md3-btn md3-btn-primary">
+              <span class="material-symbols-outlined" style="font-size: 18px;">analytics</span>
+              <span>Upload &amp; Extract Preview</span>
+            </button>
+          </div>
+        </form>
+      </div>
+    </div>
+  </div>
+
+  <!-- Sidebar Guidelines & Recent Batches -->
+  <div class="col-12 col-xl-4">
+    <div class="md3-card mb-4">
+      <div class="md3-card-header">
+        <h3 class="md3-card-title">
+          <span class="material-symbols-outlined">rule</span>
+          <span>Validation &amp; Mapping Rules</span>
+        </h3>
+      </div>
+      <div class="md3-card-body small">
+        <ul class="mb-0 ps-3 d-flex flex-column gap-2">
+          <li><strong>Mandatory columns:</strong> Full Name, Contact Number, Passport Number, PAN Number, Aadhaar Number, Assigned Agent, and Package (or Batch Default Package).</li>
+          <li><strong>Strict uniqueness:</strong> Mobile, Passport, PAN, and Aadhaar are checked both inside your file and against active Hajis in <strong>{{ crm_company_name }}</strong> only.</li>
+          <li><strong>Template safety:</strong> Sample `[EXAMPLE - AUTO SKIPPED]` rows in downloaded templates are automatically ignored.</li>
+          <li><strong>Safe defaults:</strong> Unknown Packages are flagged as <em>Needs Review</em> and never auto-created.</li>
+          <li><strong>Identity privacy:</strong> Aadhaar values are encrypted and displayed masked (`XXXXXXXX1234`) in previews and error reports.</li>
+        </ul>
+      </div>
+    </div>
+
+    <div class="md3-card">
+      <div class="md3-card-header">
+        <h3 class="md3-card-title">
+          <span class="material-symbols-outlined">history</span>
+          <span>Recent Import Batches</span>
+        </h3>
+        <a href="{% url 'bulk_imports:history' %}" class="small fw-semibold text-decoration-none">View All</a>
+      </div>
+      <div class="md3-card-body p-0">
+        {% if recent_batches %}
+        <div class="list-group list-group-flush">
+          {% for b in recent_batches %}
+          <a href="{% if b.status == 'Validated' or b.status == 'Uploaded' %}{% url 'bulk_imports:preview' b.pk %}{% else %}{% url 'bulk_imports:detail' b.pk %}{% endif %}"
+             class="list-group-item list-group-item-action px-3 py-2">
+            <div class="d-flex justify-content-between align-items-center">
+              <strong class="small">{{ b.batch_code }}</strong>
+              <span class="md3-badge {% if b.status == 'Completed' %}badge-paid{% elif b.status == 'Failed' %}badge-unpaid{% else %}badge-neutral{% endif %}">{{ b.status }}</span>
+            </div>
+            <div class="text-muted small text-truncate">{{ b.original_filename }}</div>
+            <div class="text-muted" style="font-size: 11px;">{{ b.total_rows }} rows · {{ b.created_at|date:"d M Y, H:i" }}</div>
+          </a>
+          {% endfor %}
+        </div>
+        {% else %}
+        <p class="text-muted small p-3 mb-0">No import batches uploaded yet.</p>
+        {% endif %}
+      </div>
+    </div>
+  </div>
+</div>
+
+<script>
+(function() {
+  const dropZone = document.getElementById('bulkDropZone');
+  const fileInput = document.getElementById('bulkFileInput');
+  const browseBtn = document.getElementById('bulkBrowseBtn');
+  const metaBox = document.getElementById('bulkFileMeta');
+  const metaName = document.getElementById('bulkMetaName');
+  const metaSize = document.getElementById('bulkMetaSize');
+  const metaStatus = document.getElementById('bulkMetaStatus');
+  if (!dropZone || !fileInput) return;
+
+  function formatBytes(bytes) {
+    if (!bytes) return '0 B';
+    if (bytes < 1024) return bytes + ' B';
+    if (bytes < 1048576) return (bytes / 1024).toFixed(1) + ' KB';
+    return (bytes / 1048576).toFixed(2) + ' MB';
+  }
+
+  function showSelected(file) {
+    if (!file) return;
+    metaName.textContent = file.name;
+    metaSize.textContent = formatBytes(file.size) + ' · Ready to parse rows & columns';
+    metaStatus.textContent = 'File Selected';
+    metaBox.classList.remove('d-none');
+  }
+
+  browseBtn.addEventListener('click', (e) => { e.stopPropagation(); fileInput.click(); });
+  dropZone.addEventListener('click', () => fileInput.click());
+  fileInput.addEventListener('change', () => showSelected(fileInput.files[0]));
+
+  ['dragenter', 'dragover'].forEach(evt => {
+    dropZone.addEventListener(evt, (e) => {
+      e.preventDefault();
+      dropZone.style.borderColor = 'var(--md-sys-color-primary)';
+    });
+  });
+  ['dragleave', 'drop'].forEach(evt => {
+    dropZone.addEventListener(evt, (e) => {
+      e.preventDefault();
+      dropZone.style.borderColor = 'var(--md-sys-color-outline, #79747E)';
+    });
+  });
+  dropZone.addEventListener('drop', (e) => {
+    const dt = e.dataTransfer;
+    if (dt && dt.files && dt.files.length) {
+      fileInput.files = dt.files;
+      showSelected(dt.files[0]);
+    }
+  });
+})();
+</script>
+{% endblock %}

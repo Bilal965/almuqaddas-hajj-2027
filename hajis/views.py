@@ -1,7 +1,9 @@
-"""Views for Dashboard, Haji list, registration, editing, profile, printing, exports, and soft delete."""
+"""Views for Dashboard, Haji list, registration, editing, OCR drafts, profile, printing, exports, and soft delete."""
+import hashlib
 import io
 import json
 import os
+import uuid
 from datetime import timedelta
 from decimal import Decimal
 from django.contrib import messages
@@ -28,9 +30,10 @@ from agents.models import Agent
 from audit.utils import compute_model_diff, log_audit_event
 from bookings.models import Booking
 from documents.forms import HajiDocumentUploadForm
-from documents.models import HajiDocument
+from documents.models import DocumentExtraction, HajiDocument
+from documents.views import _serialize_ocr_status
 from hajis.forms import HajiChecklistUpdateForm, HajiRegistrationForm, HajiTravelUpdateForm
-from hajis.models import Haji
+from hajis.models import Haji, HajiRegistrationDraft
 from hajis.templatetags.crm_filters import format_indian_currency
 from hajis.validators import (
     DUPLICATE_AADHAAR_MSG,
@@ -387,6 +390,8 @@ def _attach_uploaded_doc(haji, file_obj, doc_type, mime_type, user, title=''):
     if not file_obj:
         return None
     file_obj.seek(0)
+    raw_bytes = file_obj.read()
+    file_obj.seek(0)
     doc = HajiDocument.objects.create(
         haji=haji,
         document_type=doc_type,
@@ -395,9 +400,83 @@ def _attach_uploaded_doc(haji, file_obj, doc_type, mime_type, user, title=''):
         original_filename=os.path.basename(file_obj.name),
         mime_type=mime_type or 'application/octet-stream',
         file_size=file_obj.size,
+        file_sha256=hashlib.sha256(raw_bytes).hexdigest(),
         uploaded_by=user,
     )
     return doc
+
+
+def _finalize_draft_ocr_docs(haji, draft_key, user):
+    """Attach pre-submitted OCR draft documents to the saved Haji and mark extractions staff-verified."""
+    now = timezone.now()
+    if draft_key:
+        draft_docs = list(HajiDocument.objects.filter(draft_key=draft_key, haji__isnull=True))
+        for doc in draft_docs:
+            doc.haji = haji
+            doc.draft_key = ''
+            doc.processing_status = (
+                HajiDocument.PROC_COMPLETED
+                if doc.ocr_status != HajiDocument.OCR_FAILED
+                else HajiDocument.PROC_FAILED
+            )
+            if doc.ocr_status == HajiDocument.OCR_NEEDS_REVIEW:
+                doc.ocr_status = HajiDocument.OCR_COMPLETED
+            doc.save(update_fields=['haji', 'draft_key', 'processing_status', 'ocr_status'])
+
+        HajiRegistrationDraft.objects.filter(draft_key=draft_key).delete()
+
+    # Mark active pending OCR extractions on all attached docs as verified by this staff user
+    pending_exts = DocumentExtraction.objects.filter(
+        document__haji=haji,
+        is_active=True,
+        verification_status=DocumentExtraction.VERIFY_PENDING_REVIEW,
+    )
+    for ext in pending_exts:
+        ext.verification_status = DocumentExtraction.VERIFY_VERIFIED
+        ext.verified_by = user
+        ext.verified_at = now
+        conf = dict(ext.confidence_data or {})
+        for k, meta in conf.items():
+            if isinstance(meta, dict):
+                meta['status'] = 'GREEN'
+                meta['verified_by'] = user.display_name
+                meta['verified_at'] = now.isoformat()
+        ext.confidence_data = conf
+        ext.save(update_fields=['verification_status', 'verified_by', 'verified_at', 'confidence_data', 'updated_at'])
+
+
+@permission_check(lambda u: u.can_manage_hajis, 'You do not have permission to save registration drafts.')
+@require_POST
+def haji_save_draft_ajax(request):
+    """Encrypt and save partial Haji registration inputs & OCR verification state as a resumable draft."""
+    try:
+        payload = json.loads(request.body.decode('utf-8') or '{}')
+    except (ValueError, UnicodeDecodeError):
+        return JsonResponse({'ok': False, 'error': 'Invalid draft payload.'}, status=400)
+
+    draft_key = (payload.get('draft_key') or '').strip() or uuid.uuid4().hex
+    form_data = payload.get('form_data') or {}
+    verification_state = payload.get('verification_state') or {}
+    full_name = (form_data.get('full_name') or '').strip()
+    surname = (form_data.get('surname') or '').strip()
+    title = f'{full_name} {surname}'.strip() or f'Draft {draft_key[:8]}'
+
+    draft, _ = HajiRegistrationDraft.objects.get_or_create(
+        draft_key=draft_key,
+        defaults={'created_by': request.user},
+    )
+    draft.title = title[:150]
+    draft.verification_state = verification_state if isinstance(verification_state, dict) else {}
+    draft.set_form_data(form_data if isinstance(form_data, dict) else {})
+    draft.save()
+
+    return JsonResponse({
+        'ok': True,
+        'draft_key': draft.draft_key,
+        'title': draft.title,
+        'updated_at': timezone.localtime(draft.updated_at).strftime('%d-%b-%Y %H:%M'),
+        'resume_url': f"{request.build_absolute_uri('/').rstrip('/')}/hajis/new/?draft={draft.draft_key}",
+    })
 
 
 @login_required
@@ -461,7 +540,32 @@ def haji_validate_unique_ajax(request):
 
 @permission_check(lambda u: u.can_manage_hajis, 'You do not have permission to register new Hajis.')
 def haji_create_view(request):
-    form = HajiRegistrationForm(request.POST or None, request.FILES or None, user=request.user)
+    requested_draft = (request.GET.get('draft') or '').strip()
+    draft_obj = None
+    initial_data = None
+    if requested_draft and request.method == 'GET':
+        draft_obj = HajiRegistrationDraft.objects.filter(
+            draft_key=requested_draft, created_by=request.user
+        ).first()
+        if draft_obj:
+            initial_data = draft_obj.get_form_data()
+            initial_data['draft_key'] = draft_obj.draft_key
+            initial_data['ocr_verification_json'] = json.dumps(draft_obj.verification_state or {})
+
+    draft_key = (
+        (request.POST.get('draft_key') or '').strip()
+        or (draft_obj.draft_key if draft_obj else '')
+        or uuid.uuid4().hex
+    )
+    if initial_data is None and request.method == 'GET':
+        initial_data = {'draft_key': draft_key}
+
+    form = HajiRegistrationForm(
+        request.POST or None,
+        request.FILES or None,
+        initial=initial_data,
+        user=request.user,
+    )
     if request.method == 'POST' and form.is_valid():
         cd = form.cleaned_data
         try:
@@ -484,6 +588,10 @@ def haji_create_view(request):
         except ValidationError as exc:
             form.add_error(None, exc.message if hasattr(exc, 'message') else str(exc))
             packages_json = {str(p.pk): str(p.standard_rate) for p in Package.objects.all()}
+            draft_docs = [
+                _serialize_ocr_status(d, request.user)
+                for d in HajiDocument.objects.filter(draft_key=draft_key, haji__isnull=True).order_by('id')
+            ]
             return render(
                 request,
                 'hajis/haji_form.html',
@@ -491,6 +599,9 @@ def haji_create_view(request):
                     'form': form,
                     'page_title': 'Register New Haji',
                     'is_edit': False,
+                    'draft_key': draft_key,
+                    'ocr_docs_json': json.dumps(draft_docs),
+                    'saved_drafts': HajiRegistrationDraft.objects.filter(created_by=request.user)[:5],
                     'packages_rates_json': json.dumps(packages_json),
                     'active_nav': 'add_haji',
                 },
@@ -501,9 +612,15 @@ def haji_create_view(request):
                 haji = Haji.objects.create(
                     photo=cd.get('photo'),
                     full_name=cd['full_name'].strip(),
+                    given_name=(cd.get('given_name') or '').strip(),
                     surname=cd['surname'].strip(),
                     date_of_birth=cd.get('date_of_birth'),
+                    aadhaar_year_of_birth=(cd.get('aadhaar_year_of_birth') or '').strip(),
                     place_of_birth=(cd.get('place_of_birth') or '').strip(),
+                    gender=(cd.get('gender') or '').strip(),
+                    nationality=(cd.get('nationality') or '').strip(),
+                    father_name=(cd.get('father_name') or '').strip(),
+                    parent_spouse_name=(cd.get('parent_spouse_name') or '').strip(),
                     contact_number=cd['contact_number'].strip(),
                     emergency_contact_number=cd.get('emergency_contact_number', '').strip(),
                     house_number=(cd.get('house_number') or '').strip(),
@@ -511,6 +628,7 @@ def haji_create_view(request):
                     street_building=(cd.get('street_building') or '').strip(),
                     area_locality=(cd.get('area_locality') or '').strip(),
                     city=(cd.get('city') or '').strip(),
+                    district=(cd.get('district') or '').strip(),
                     state=(cd.get('state') or '').strip(),
                     pin_code=(cd.get('pin_code') or '').strip(),
                     country=(cd.get('country') or 'India').strip(),
@@ -555,7 +673,7 @@ def haji_create_view(request):
                 )
                 booking.recalculate_financials()
 
-                # Save uploaded supporting documents in private vault
+                # Save manually uploaded supporting documents in private vault
                 doc_map = [
                     ('passport_document', HajiDocument.TYPE_PASSPORT),
                     ('aadhaar_document', HajiDocument.TYPE_AADHAAR),
@@ -572,6 +690,9 @@ def haji_create_view(request):
                             form.verified_mimes.get(field_name),
                             request.user,
                         )
+                _finalize_draft_ocr_docs(haji, cd.get('draft_key') or '', request.user)
+
+                _finalize_draft_ocr_docs(haji, cd.get('draft_key') or draft_key, request.user)
         except IntegrityError as exc:
             _map_integrity_error_to_form(form, exc)
         else:
@@ -595,6 +716,10 @@ def haji_create_view(request):
     packages_json = {
         str(p.pk): str(p.standard_rate) for p in Package.objects.all()
     }
+    draft_docs = [
+        _serialize_ocr_status(d, request.user)
+        for d in HajiDocument.objects.filter(draft_key=draft_key, haji__isnull=True).order_by('id')
+    ]
     return render(
         request,
         'hajis/haji_form.html',
@@ -602,6 +727,9 @@ def haji_create_view(request):
             'form': form,
             'page_title': 'Register New Haji',
             'is_edit': False,
+            'draft_key': draft_key,
+            'ocr_docs_json': json.dumps(draft_docs),
+            'saved_drafts': HajiRegistrationDraft.objects.filter(created_by=request.user)[:5],
             'packages_rates_json': json.dumps(packages_json),
             'active_nav': 'add_haji',
         },
@@ -661,9 +789,15 @@ def haji_edit_view(request, pk):
                 if cd.get('photo'):
                     haji.photo = cd['photo']
                 haji.full_name = cd['full_name'].strip()
+                haji.given_name = (cd.get('given_name') or '').strip()
                 haji.surname = cd['surname'].strip()
                 haji.date_of_birth = cd.get('date_of_birth')
+                haji.aadhaar_year_of_birth = (cd.get('aadhaar_year_of_birth') or '').strip()
                 haji.place_of_birth = (cd.get('place_of_birth') or '').strip()
+                haji.gender = (cd.get('gender') or '').strip()
+                haji.nationality = (cd.get('nationality') or '').strip()
+                haji.father_name = (cd.get('father_name') or '').strip()
+                haji.parent_spouse_name = (cd.get('parent_spouse_name') or '').strip()
                 haji.contact_number = cd['contact_number'].strip()
                 haji.emergency_contact_number = cd.get('emergency_contact_number', '').strip()
                 haji.house_number = (cd.get('house_number') or '').strip()
@@ -671,6 +805,7 @@ def haji_edit_view(request, pk):
                 haji.street_building = (cd.get('street_building') or '').strip()
                 haji.area_locality = (cd.get('area_locality') or '').strip()
                 haji.city = (cd.get('city') or '').strip()
+                haji.district = (cd.get('district') or '').strip()
                 haji.state = (cd.get('state') or '').strip()
                 haji.pin_code = (cd.get('pin_code') or '').strip()
                 haji.country = (cd.get('country') or 'India').strip()
@@ -749,6 +884,7 @@ def haji_edit_view(request, pk):
                             form.verified_mimes.get(field_name),
                             request.user,
                         )
+                _finalize_draft_ocr_docs(haji, cd.get('draft_key') or '', request.user)
         except IntegrityError as exc:
             _map_integrity_error_to_form(form, exc)
         else:
@@ -777,6 +913,10 @@ def haji_edit_view(request, pk):
     packages_json = {
         str(p.pk): str(p.standard_rate) for p in Package.objects.all()
     }
+    existing_ocr_docs = [
+        _serialize_ocr_status(d, request.user)
+        for d in haji.documents.filter(document_type__in=HajiDocument.OCR_DOCUMENT_TYPES).order_by('id')
+    ]
     return render(
         request,
         'hajis/haji_form.html',
@@ -786,6 +926,8 @@ def haji_edit_view(request, pk):
             'booking': primary_booking,
             'page_title': f'Edit Haji: {haji.display_name}',
             'is_edit': True,
+            'draft_key': '',
+            'ocr_docs_json': json.dumps(existing_ocr_docs),
             'packages_rates_json': json.dumps(packages_json),
             'active_nav': 'hajis',
         },
@@ -802,7 +944,9 @@ def haji_detail_view(request, pk):
             ),
             Prefetch(
                 'documents',
-                queryset=HajiDocument.objects.select_related('uploaded_by').order_by('-uploaded_at'),
+                queryset=HajiDocument.objects.select_related('uploaded_by')
+                .prefetch_related('extractions', 'extractions__verified_by')
+                .order_by('-uploaded_at'),
             ),
         ),
         pk=pk,

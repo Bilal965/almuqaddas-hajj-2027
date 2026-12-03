@@ -8,4 +8,8 @@ urlpatterns = [
     path('file/<int:doc_id>/', views.serve_document_view, name='serve_document'),
     path('upload/<int:haji_id>/', views.upload_document_view, name='upload_document'),
     path('delete/<int:doc_id>/', views.delete_document_view, name='delete_document'),
+    path('ocr/upload/', views.ocr_upload_view, name='ocr_upload'),
+    path('ocr/<int:doc_id>/status/', views.ocr_status_view, name='ocr_status'),
+    path('ocr/<int:doc_id>/retry/', views.ocr_retry_view, name='ocr_retry'),
+    path('ocr/<int:doc_id>/verify/', views.ocr_verify_view, name='ocr_verify'),
 ]

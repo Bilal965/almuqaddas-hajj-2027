@@ -1,0 +1,76 @@
+{% extends 'base.html' %}
+{% block title %}Bulk Import History — {{ crm_company_name }}{% endblock %}
+{% block page_heading %}Haji Bulk Import History{% endblock %}
+
+{% block content %}
+<div class="md3-card">
+  <div class="md3-card-header">
+    <h2 class="md3-card-title">
+      <span class="material-symbols-outlined">history</span>
+      <span>Bulk Import Batches</span>
+    </h2>
+    <div class="d-flex flex-wrap gap-2">
+      <form method="get" class="d-flex gap-2">
+        <select name="status" class="md3-select form-select-sm" onchange="this.form.submit()">
+          <option value="">All Statuses</option>
+          {% for code, label in status_choices %}
+          <option value="{{ code }}" {% if status_filter == code %}selected{% endif %}>{{ label }}</option>
+          {% endfor %}
+        </select>
+      </form>
+      <a href="{% url 'bulk_imports:upload' %}" class="md3-btn md3-btn-sm md3-btn-primary">
+        <span class="material-symbols-outlined" style="font-size: 18px;">upload_file</span>
+        <span>New Bulk Import</span>
+      </a>
+    </div>
+  </div>
+
+  <div class="table-responsive">
+    <table class="table table-hover align-middle mb-0 small">
+      <thead class="table-light">
+        <tr>
+          <th>Batch Code</th>
+          <th>File Name</th>
+          <th>Uploaded By</th>
+          <th>Date</th>
+          <th>Total</th>
+          <th>Imported</th>
+          <th>Skipped</th>
+          <th>Failed</th>
+          <th>Status</th>
+          <th>Actions</th>
+        </tr>
+      </thead>
+      <tbody>
+        {% for b in page_obj %}
+        <tr>
+          <td class="fw-bold tabular-nums">{{ b.batch_code }}</td>
+          <td>{{ b.original_filename }} <span class="badge text-bg-light">{{ b.file_format|upper }}</span></td>
+          <td>{{ b.uploaded_by.get_full_name|default:b.uploaded_by.username|default:"—" }}</td>
+          <td class="tabular-nums">{{ b.created_at|date:"d M Y, H:i" }}</td>
+          <td class="tabular-nums fw-semibold">{{ b.total_rows }}</td>
+          <td class="tabular-nums text-success fw-bold">{{ b.imported_count }}</td>
+          <td class="tabular-nums text-warning-emphasis">{{ b.skipped_count }}</td>
+          <td class="tabular-nums text-danger">{{ b.failed_count }}</td>
+          <td>
+            <span class="md3-badge {% if b.status == 'Completed' %}badge-paid{% elif b.status == 'Completed with Warnings' %}badge-partial{% elif b.status == 'Failed' %}badge-unpaid{% else %}badge-neutral{% endif %}">
+              {{ b.status }}
+            </span>
+          </td>
+          <td class="d-flex gap-1">
+            {% if b.status == 'Ready for Review' or b.status == 'Validated' or b.status == 'Uploaded' %}
+            <a href="{% url 'bulk_imports:preview' b.pk %}" class="md3-btn md3-btn-sm md3-btn-tonal">Review</a>
+            {% else %}
+            <a href="{% url 'bulk_imports:detail' b.pk %}" class="md3-btn md3-btn-sm md3-btn-outlined">Report</a>
+            {% endif %}
+            <a href="{% url 'bulk_imports:error_report' b.pk %}?format=xlsx" class="md3-btn md3-btn-sm md3-btn-outlined" title="Download Masked Error Report">Errors</a>
+          </td>
+        </tr>
+        {% empty %}
+        <tr><td colspan="10" class="text-center py-4 text-muted">No bulk import batches recorded yet.</td></tr>
+        {% endfor %}
+      </tbody>
+    </table>
+  </div>
+</div>
+{% endblock %}

@@ -351,4 +351,394 @@ document.addEventListener('DOMContentLoaded', () => {
       inputEl.addEventListener('blur', () => runFieldUniqueCheck(inputEl));
     });
   }
+
+  // 9. Document Upload, Asynchronous OCR Extraction, Field Indicators & Draft Saving
+  if (regForm && regForm.dataset.ocrUploadUrl) {
+    const uploadUrl = regForm.dataset.ocrUploadUrl;
+    const draftSaveUrl = regForm.dataset.draftSaveUrl;
+    const draftKeyInput = document.getElementById('id_draft_key');
+    const verJsonInput = document.getElementById('id_ocr_verification_json');
+    const confirmAllCheckbox = document.getElementById('id_confirm_ocr_identity');
+    const confirmAllBtn = document.getElementById('confirmAllOcrBtn');
+    const saveDraftBtn = document.getElementById('saveDraftBtn');
+    const draftFeedback = document.getElementById('draftSaveFeedback');
+    const dupBanner = document.getElementById('ocrDuplicateBanner');
+    const fullAddrReview = document.getElementById('ocrExtractedAddressReview');
+    const fullAddrBox = document.getElementById('ocrFullAddressBox');
+    const csrfToken = (regForm.querySelector('input[name="csrfmiddlewaretoken"]') || {}).value || '';
+    const hajiIdVal = regForm.dataset.hajiId || '';
+
+    const fieldStates = {};
+    try {
+      Object.assign(fieldStates, JSON.parse((verJsonInput && verJsonInput.value) || '{}'));
+    } catch (e) {}
+
+    const slotDocIds = {};
+    const activeDuplicates = {};
+
+    const syncVerificationHidden = () => {
+      if (verJsonInput) {
+        verJsonInput.value = JSON.stringify(fieldStates);
+      }
+    };
+
+    const getFieldEl = (fieldName) => document.getElementById(`id_${fieldName}`);
+
+    const renderFieldState = (fieldName) => {
+      const el = getFieldEl(fieldName);
+      const metaContainer = regForm.querySelector(`[data-ocr-meta="${fieldName}"]`);
+      const st = fieldStates[fieldName] || { status: 'GREY' };
+      const status = st.status || 'GREY';
+
+      if (el) {
+        el.classList.remove('ocr-state-green', 'ocr-state-amber', 'ocr-state-red');
+        if (status === 'GREEN') el.classList.add('ocr-state-green');
+        else if (status === 'AMBER') el.classList.add('ocr-state-amber');
+        else if (status === 'RED') el.classList.add('ocr-state-red');
+      }
+      if (!metaContainer) return;
+
+      metaContainer.innerHTML = '';
+      const pill = document.createElement('span');
+      const confPct = st.confidence ? ` ${Math.round(Number(st.confidence) * 100)}%` : '';
+      if (status === 'GREEN') {
+        pill.className = 'ocr-status-pill ocr-pill-green';
+        pill.textContent = st.source ? `Verified${confPct}` : 'Verified';
+      } else if (status === 'AMBER') {
+        pill.className = 'ocr-status-pill ocr-pill-amber';
+        pill.textContent = `OCR Review${confPct}`;
+      } else if (status === 'RED') {
+        pill.className = 'ocr-status-pill ocr-pill-red';
+        pill.textContent = st.reason || 'Check / Duplicate';
+      } else {
+        pill.className = 'ocr-status-pill ocr-pill-grey';
+        pill.textContent = el && el.value ? 'Manual' : 'Empty';
+      }
+      metaContainer.appendChild(pill);
+
+      if (status === 'AMBER' || status === 'RED' || (el && el.value)) {
+        const actions = document.createElement('span');
+        actions.className = 'ocr-field-actions ms-1';
+        if (status === 'AMBER') {
+          const okBtn = document.createElement('button');
+          okBtn.type = 'button';
+          okBtn.className = 'ocr-mini-btn ocr-mini-btn-confirm';
+          okBtn.textContent = '✓ Confirm';
+          okBtn.addEventListener('click', () => {
+            fieldStates[fieldName] = { ...st, status: 'GREEN' };
+            syncVerificationHidden();
+            renderFieldState(fieldName);
+          });
+          actions.appendChild(okBtn);
+        }
+        const clrBtn = document.createElement('button');
+        clrBtn.type = 'button';
+        clrBtn.className = 'ocr-mini-btn ocr-mini-btn-clear';
+        clrBtn.textContent = '× Clear';
+        clrBtn.addEventListener('click', () => {
+          if (el) {
+            el.value = '';
+            delete el.dataset.userEdited;
+          }
+          delete fieldStates[fieldName];
+          syncVerificationHidden();
+          renderFieldState(fieldName);
+        });
+        actions.appendChild(clrBtn);
+        metaContainer.appendChild(actions);
+      }
+    };
+
+    const refreshDuplicateBanner = () => {
+      if (!dupBanner) return;
+      const entries = Object.entries(activeDuplicates);
+      if (!entries.length) {
+        dupBanner.classList.add('d-none');
+        dupBanner.innerHTML = '';
+        return;
+      }
+      dupBanner.classList.remove('d-none');
+      dupBanner.innerHTML = entries
+        .map(([fname, info]) => {
+          const linkHtml = info.existing_url
+            ? ` <a href="${info.existing_url}" target="_blank" class="fw-bold text-decoration-underline">View ${info.existing_serial} (${info.existing_name})</a>`
+            : '';
+          return `<div><strong>${fname.replace(/_/g, ' ').toUpperCase()}:</strong> ${info.message}${linkHtml}</div>`;
+        })
+        .join('');
+    };
+
+    const setSlotStatusUI = (docType, label, pillClass, errText = '') => {
+      const badge = regForm.querySelector(`[data-slot-status="${docType}"]`);
+      const errBox = regForm.querySelector(`[data-slot-error="${docType}"]`);
+      if (badge) {
+        badge.className = `ocr-status-pill ${pillClass}`;
+        badge.textContent = label;
+      }
+      if (errBox) {
+        if (errText) {
+          errBox.textContent = errText;
+          errBox.classList.remove('d-none');
+        } else {
+          errBox.textContent = '';
+          errBox.classList.add('d-none');
+        }
+      }
+    };
+
+    const renderSlotPreview = (docType, fileObj, previewUrl, isPdf) => {
+      const box = regForm.querySelector(`[data-slot-preview="${docType}"]`);
+      const actions = regForm.querySelector(`[data-slot-actions="${docType}"]`);
+      const previewLink = regForm.querySelector(`[data-slot-preview-link="${docType}"]`);
+      if (box) {
+        box.classList.remove('d-none');
+        if (isPdf) {
+          box.innerHTML = '<div class="ocr-preview-pdf"><span class="material-symbols-outlined">picture_as_pdf</span></div>';
+        } else if (fileObj) {
+          const objUrl = URL.createObjectURL(fileObj);
+          box.innerHTML = `<img src="${objUrl}" alt="${docType}" class="ocr-preview-thumb">`;
+        } else if (previewUrl) {
+          box.innerHTML = `<img src="${previewUrl}" alt="${docType}" class="ocr-preview-thumb">`;
+        }
+      }
+      if (actions && previewUrl) {
+        actions.classList.remove('d-none');
+        if (previewLink) previewLink.href = previewUrl;
+      }
+    };
+
+    const applyExtractionPayload = (payload) => {
+      const docType = payload.document_type;
+      slotDocIds[docType] = payload.doc_id;
+      const fnLabel = regForm.querySelector(`[data-slot-filename="${docType}"]`);
+      if (fnLabel && payload.original_filename) {
+        fnLabel.textContent = `${payload.original_filename} (${payload.processing_status_label || payload.ocr_status})`;
+      }
+      renderSlotPreview(docType, null, payload.preview_url, payload.is_pdf);
+
+      if (payload.ocr_status === 'PENDING' || payload.ocr_status === 'PROCESSING') {
+        setSlotStatusUI(docType, 'Processing...', 'ocr-pill-amber');
+        return;
+      }
+      if (payload.ocr_status === 'FAILED') {
+        setSlotStatusUI(docType, 'Processing Failed', 'ocr-pill-red', payload.ocr_error || 'OCR could not read text. You can still enter fields manually or Retry OCR.');
+        return;
+      }
+
+      const ext = payload.extraction || {};
+      if (ext.verification_status === 'VERIFIED') {
+        setSlotStatusUI(docType, 'Extraction Verified', 'ocr-pill-green');
+      } else {
+        setSlotStatusUI(docType, 'Needs Review', 'ocr-pill-amber');
+      }
+
+      const fields = ext.fields || {};
+      const confMeta = ext.confidence_data || {};
+      Object.entries(fields).forEach(([fname, val]) => {
+        if (val === null || val === undefined || val === '') return;
+        const el = getFieldEl(fname);
+        const existingState = fieldStates[fname] || {};
+        if (!el) return;
+        // Preserve already staff-verified or manually edited fields
+        if (existingState.status === 'GREEN' || el.dataset.userEdited === '1') return;
+
+        el.value = val;
+        const cInfo = confMeta[fname] || {};
+        fieldStates[fname] = {
+          status: ext.verification_status === 'VERIFIED' ? 'GREEN' : 'AMBER',
+          confidence: cInfo.confidence || 0.80,
+          source: docType,
+          doc_id: payload.doc_id,
+        };
+        renderFieldState(fname);
+        if (el.dataset.uniqueField) {
+          el.dispatchEvent(new Event('blur'));
+        }
+      });
+
+      if (ext.full_extracted_address && fullAddrReview && fullAddrBox) {
+        fullAddrReview.classList.remove('d-none');
+        fullAddrBox.value = ext.full_extracted_address;
+      }
+
+      const dups = payload.duplicate_warnings || {};
+      Object.entries(dups).forEach(([fname, info]) => {
+        activeDuplicates[fname] = info;
+        fieldStates[fname] = { ...(fieldStates[fname] || {}), status: 'RED', reason: 'Duplicate Record' };
+        renderFieldState(fname);
+      });
+      refreshDuplicateBanner();
+      syncVerificationHidden();
+    };
+
+    const pollOcrStatus = (statusUrl, docType, attempt = 0) => {
+      if (attempt > 35) {
+        setSlotStatusUI(docType, 'Timeout', 'ocr-pill-red', 'OCR took too long; click Retry OCR or fill manually.');
+        return;
+      }
+      fetch(statusUrl, { headers: { 'X-Requested-With': 'XMLHttpRequest' } })
+        .then((r) => r.json())
+        .then((data) => {
+          if (!data || !data.ok) return;
+          applyExtractionPayload(data);
+          if (data.ocr_status === 'PENDING' || data.ocr_status === 'PROCESSING') {
+            setTimeout(() => pollOcrStatus(statusUrl, docType, attempt + 1), 1100);
+          }
+        })
+        .catch(() => {
+          setSlotStatusUI(docType, 'Status Error', 'ocr-pill-red', 'Unable to check OCR status. You can enter manually or Retry OCR.');
+        });
+    };
+
+    // Initialize existing OCR field states & bind change listeners so manual edits stay smooth
+    regForm.querySelectorAll('[data-ocr-meta]').forEach((metaEl) => {
+      const fname = metaEl.dataset.ocrMeta;
+      const el = getFieldEl(fname);
+      if (el) {
+        el.addEventListener('input', () => {
+          el.dataset.userEdited = '1';
+          fieldStates[fname] = { status: el.value ? 'GREEN' : 'GREY', manual: true };
+          syncVerificationHidden();
+          renderFieldState(fname);
+        });
+        el.addEventListener('change', () => {
+          if (el.tagName === 'SELECT' || el.type === 'date') {
+            el.dataset.userEdited = '1';
+            fieldStates[fname] = { status: el.value ? 'GREEN' : 'GREY', manual: true };
+            syncVerificationHidden();
+            renderFieldState(fname);
+          }
+        });
+      }
+      renderFieldState(fname);
+    });
+
+    // Hydrate any pre-existing draft or Haji OCR docs
+    const initialDocsEl = document.getElementById('initial-ocr-docs-data');
+    if (initialDocsEl) {
+      try {
+        const docsList = JSON.parse(initialDocsEl.textContent || '[]');
+        docsList.forEach((docData) => {
+          applyExtractionPayload(docData);
+          if (docData.ocr_status === 'PENDING' || docData.ocr_status === 'PROCESSING') {
+            pollOcrStatus(docData.status_url, docData.document_type);
+          }
+        });
+      } catch (e) {}
+    }
+
+    // Bind upload triggers on all 5 document slots
+    regForm.querySelectorAll('.ocr-file-input').forEach((inputEl) => {
+      inputEl.addEventListener('change', () => {
+        const fileObj = inputEl.files && inputEl.files[0];
+        if (!fileObj) return;
+        const docType = inputEl.dataset.docType;
+        const isPdf = (fileObj.name || '').toLowerCase().endsWith('.pdf');
+        renderSlotPreview(docType, isPdf ? null : fileObj, '', isPdf);
+        setSlotStatusUI(docType, 'Uploading...', 'ocr-pill-amber');
+
+        const fd = new FormData();
+        fd.append('file', fileObj);
+        fd.append('document_type', docType);
+        if (draftKeyInput && draftKeyInput.value) fd.append('draft_key', draftKeyInput.value);
+        if (hajiIdVal) fd.append('haji_id', hajiIdVal);
+
+        fetch(uploadUrl, {
+          method: 'POST',
+          headers: { 'X-CSRFToken': csrfToken, 'X-Requested-With': 'XMLHttpRequest' },
+          body: fd,
+        })
+          .then((res) => res.json())
+          .then((data) => {
+            if (!data || !data.ok) {
+              setSlotStatusUI(docType, 'Upload Failed', 'ocr-pill-red', (data && data.error) || 'Upload validation failed.');
+              return;
+            }
+            applyExtractionPayload(data);
+            if (data.ocr_status === 'PENDING' || data.ocr_status === 'PROCESSING') {
+              pollOcrStatus(data.status_url, docType);
+            }
+          })
+          .catch(() => {
+            setSlotStatusUI(docType, 'Upload Error', 'ocr-pill-red', 'Network error uploading document.');
+          });
+      });
+    });
+
+    // Retry OCR buttons
+    regForm.querySelectorAll('[data-slot-retry]').forEach((btn) => {
+      btn.addEventListener('click', () => {
+        const docType = btn.dataset.slotRetry;
+        const docId = slotDocIds[docType];
+        if (!docId) return;
+        setSlotStatusUI(docType, 'Retrying OCR...', 'ocr-pill-amber');
+        fetch(`/documents/ocr/${docId}/retry/`, {
+          method: 'POST',
+          headers: { 'X-CSRFToken': csrfToken, 'X-Requested-With': 'XMLHttpRequest' },
+        })
+          .then((r) => r.json())
+          .then((data) => {
+            if (data && data.ok) {
+              applyExtractionPayload(data);
+              if (data.ocr_status === 'PENDING' || data.ocr_status === 'PROCESSING') {
+                pollOcrStatus(data.status_url, docType);
+              }
+            }
+          })
+          .catch(() => setSlotStatusUI(docType, 'Retry Failed', 'ocr-pill-red', 'Could not retry OCR.'));
+      });
+    });
+
+    // Confirm all extracted fields
+    if (confirmAllBtn) {
+      confirmAllBtn.addEventListener('click', () => {
+        Object.keys(fieldStates).forEach((fname) => {
+          if (fieldStates[fname] && fieldStates[fname].status === 'AMBER') {
+            fieldStates[fname].status = 'GREEN';
+            renderFieldState(fname);
+          }
+        });
+        syncVerificationHidden();
+        if (confirmAllCheckbox) confirmAllCheckbox.checked = true;
+      });
+    }
+
+    // Save registration draft asynchronously
+    if (saveDraftBtn && draftSaveUrl) {
+      saveDraftBtn.addEventListener('click', () => {
+        const formDataObj = {};
+        regForm.querySelectorAll('input, select, textarea').forEach((el) => {
+          if (!el.name || el.type === 'file' || el.name === 'csrfmiddlewaretoken' || el.name === 'ocr_verification_json') return;
+          if (el.type === 'checkbox') formDataObj[el.name] = el.checked;
+          else formDataObj[el.name] = el.value;
+        });
+        if (draftFeedback) draftFeedback.textContent = 'Saving draft...';
+        fetch(draftSaveUrl, {
+          method: 'POST',
+          headers: {
+            'Content-Type': 'application/json',
+            'X-CSRFToken': csrfToken,
+            'X-Requested-With': 'XMLHttpRequest',
+          },
+          body: JSON.stringify({
+            draft_key: draftKeyInput ? draftKeyInput.value : '',
+            form_data: formDataObj,
+            verification_state: fieldStates,
+          }),
+        })
+          .then((r) => r.json())
+          .then((data) => {
+            if (data && data.ok) {
+              if (draftKeyInput) draftKeyInput.value = data.draft_key;
+              if (draftFeedback) draftFeedback.textContent = `Draft saved (${data.updated_at})`;
+            } else if (draftFeedback) {
+              draftFeedback.textContent = 'Could not save draft.';
+            }
+          })
+          .catch(() => {
+            if (draftFeedback) draftFeedback.textContent = 'Error saving draft.';
+          });
+      });
+    }
+  }
 });

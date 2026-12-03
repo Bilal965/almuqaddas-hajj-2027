@@ -46,9 +46,14 @@ class Haji(models.Model):
     serial_number = models.PositiveIntegerField(unique=True, editable=False, db_index=True)
     photo = models.ImageField(upload_to=haji_photo_upload_path, blank=True, null=True)
     full_name = models.CharField(max_length=150, db_index=True)
+    given_name = models.CharField(max_length=150, blank=True)
     surname = models.CharField(max_length=100, db_index=True)
     date_of_birth = models.DateField(null=True, blank=True)
     place_of_birth = models.CharField(max_length=150, blank=True)
+    gender = models.CharField(max_length=20, blank=True)
+    nationality = models.CharField(max_length=100, blank=True)
+    father_name = models.CharField(max_length=150, blank=True)
+    parent_spouse_name = models.CharField(max_length=150, blank=True)
     contact_number = models.CharField(max_length=20, db_index=True)
     normalized_contact = models.CharField(max_length=25, blank=True, db_index=True)
     emergency_contact_number = models.CharField(max_length=20, blank=True)
@@ -59,6 +64,7 @@ class Haji(models.Model):
     street_building = models.CharField(max_length=200, blank=True)
     area_locality = models.CharField(max_length=150, blank=True)
     city = models.CharField(max_length=100, blank=True, db_index=True)
+    district = models.CharField(max_length=100, blank=True)
     state = models.CharField(max_length=100, blank=True, db_index=True)
     pin_code = models.CharField(max_length=20, blank=True, db_index=True)
     country = models.CharField(max_length=100, blank=True, default='India')
@@ -67,15 +73,34 @@ class Haji(models.Model):
     # Identity & Passport Details
     passport_number = models.CharField(max_length=30, blank=True)
     passport_hash = models.CharField(max_length=64, blank=True, db_index=True)
+    passport_holder_name = models.CharField(max_length=200, blank=True)
+    mother_name = models.CharField(max_length=200, blank=True)
+    passport_type = models.CharField(max_length=40, blank=True)
+    passport_issuing_authority = models.CharField(max_length=150, blank=True)
     passport_issue_date = models.DateField(null=True, blank=True)
     passport_issue_place = models.CharField(max_length=150, blank=True)
     passport_expiry_date = models.DateField(null=True, blank=True, db_index=True)
+    passport_front_ref = models.CharField(max_length=500, blank=True)
+    passport_back_ref = models.CharField(max_length=500, blank=True)
     pan_number = models.CharField(max_length=15, blank=True)
     pan_hash = models.CharField(max_length=64, blank=True, db_index=True)
+    pan_holder_name = models.CharField(max_length=200, blank=True)
+    pan_father_name = models.CharField(max_length=200, blank=True)
+    pan_dob = models.DateField(null=True, blank=True)
+    pan_verification_status = models.CharField(max_length=40, blank=True)
+    pan_doc_ref = models.CharField(max_length=500, blank=True)
     aadhaar_number = models.CharField(max_length=16, blank=True)
     aadhaar_hash = models.CharField(max_length=64, blank=True, db_index=True)
     aadhaar_encrypted = models.TextField(blank=True)
     aadhaar_last4 = models.CharField(max_length=4, blank=True)
+    aadhaar_holder_name = models.CharField(max_length=200, blank=True)
+    aadhaar_dob = models.DateField(null=True, blank=True)
+    aadhaar_year_of_birth = models.CharField(max_length=4, blank=True)
+    aadhaar_gender = models.CharField(max_length=20, blank=True)
+    aadhaar_address = models.TextField(blank=True)
+    aadhaar_verification_status = models.CharField(max_length=40, blank=True)
+    aadhaar_doc_front_ref = models.CharField(max_length=500, blank=True)
+    aadhaar_doc_back_ref = models.CharField(max_length=500, blank=True)
 
     # Document Verification & Operational Status Checklist
     aadhaar_linked_status = models.CharField(
@@ -243,6 +268,9 @@ class Haji(models.Model):
         """Format structured address into multi-line standard postal layout."""
         line1_parts = [p.strip() for p in [self.house_number, self.floor_number, self.street_building] if p and p.strip()]
         line2_parts = [p.strip() for p in [self.area_locality, self.city] if p and p.strip()]
+        district_str = (self.district or '').strip()
+        if district_str and district_str.lower() not in [p.lower() for p in line2_parts]:
+            line2_parts.append(district_str)
         state_str = (self.state or '').strip()
         pin_str = (self.pin_code or '').strip()
         country_str = (self.country or '').strip()
@@ -394,3 +422,43 @@ class Haji(models.Model):
         self.deleted_at = timezone.now()
         self.deleted_by = user
         self.save(update_fields=['is_deleted', 'deleted_at', 'deleted_by', 'updated_at'])
+
+
+class HajiRegistrationDraft(models.Model):
+    """Encrypted temporary registration draft saving partial form inputs, OCR state, and verification status."""
+
+    draft_key = models.CharField(max_length=64, unique=True, db_index=True)
+    title = models.CharField(max_length=150, blank=True)
+    encrypted_form_json = models.TextField(blank=True)
+    verification_state = models.JSONField(default=dict, blank=True)
+    created_by = models.ForeignKey(
+        settings.AUTH_USER_MODEL,
+        on_delete=models.CASCADE,
+        related_name='haji_drafts',
+    )
+    created_at = models.DateTimeField(auto_now_add=True)
+    updated_at = models.DateTimeField(auto_now=True)
+
+    class Meta:
+        ordering = ['-updated_at']
+
+    def set_form_data(self, payload_dict):
+        import json
+
+        self.encrypted_form_json = encrypt_secret(json.dumps(payload_dict or {}, default=str))
+
+    def get_form_data(self):
+        import json
+
+        if not self.encrypted_form_json:
+            return {}
+        raw = decrypt_secret(self.encrypted_form_json)
+        if not raw:
+            return {}
+        try:
+            return json.loads(raw)
+        except ValueError:
+            return {}
+
+    def __str__(self):
+        return self.title or f'Draft {self.draft_key[:8]}'

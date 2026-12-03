@@ -214,7 +214,14 @@ class GlobalPlatformSettings(models.Model):
 
     @classmethod
     def get_solo(cls):
-        obj, _ = cls.objects.get_or_create(pk=1)
+        from django.conf import settings
+
+        default_domain = (getattr(settings, 'PLATFORM_DOMAIN', '') or 'localhost').strip().lower()
+        default_name = getattr(settings, 'PLATFORM_NAME', 'Al-Muqaddas SaaS Platform')
+        obj, _ = cls.objects.get_or_create(
+            pk=1,
+            defaults={'platform_domain': default_domain, 'platform_name': default_name},
+        )
         return obj
 
 

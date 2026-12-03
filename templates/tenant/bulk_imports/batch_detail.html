@@ -1,0 +1,183 @@
+{% extends 'base.html' %}
+{% block title %}Import Batch {{ batch.batch_code }} — {{ crm_company_name }}{% endblock %}
+{% block page_heading %}Import Batch Report — {{ batch.batch_code }}{% endblock %}
+
+{% block content %}
+<div class="md3-card mb-4" id="bulkBatchProgressCard"
+     data-status-url="{% url 'bulk_imports:status_api' batch.pk %}"
+     data-is-processing="{% if batch.status == 'Processing' %}1{% else %}0{% endif %}">
+  <div class="md3-card-body">
+    <div class="d-flex flex-wrap align-items-center justify-content-between gap-3 mb-3">
+      <div>
+        <div class="d-flex align-items-center gap-2 mb-1">
+          <span class="md3-badge badge-neutral">{{ batch.batch_code }}</span>
+          <span class="md3-badge {% if batch.status == 'Completed' %}badge-paid{% elif batch.status == 'Completed with Warnings' %}badge-partial{% elif batch.status == 'Failed' %}badge-unpaid{% else %}badge-overpaid{% endif %}" id="batchStatusBadge">{{ batch.status }}</span>
+          <h2 class="h5 fw-bold mb-0">{{ batch.original_filename }}</h2>
+        </div>
+        <div class="text-muted small" id="batchSummaryText">
+          {{ batch.summary_message|default:"Processing confirmed Haji records inside tenant database..." }}
+        </div>
+      </div>
+
+      <div class="d-flex flex-wrap gap-2">
+        <a href="{% url 'bulk_imports:error_report' batch.pk %}?format=xlsx" class="md3-btn md3-btn-sm md3-btn-outlined">
+          <span class="material-symbols-outlined" style="font-size: 17px;">download</span>
+          <span>Error Report (.xlsx)</span>
+        </a>
+        <a href="{% url 'bulk_imports:error_report' batch.pk %}?format=csv" class="md3-btn md3-btn-sm md3-btn-outlined">
+          <span class="material-symbols-outlined" style="font-size: 17px;">csv</span>
+          <span>Error Report (.csv)</span>
+        </a>
+        {% if batch.failed_count > 0 or batch.status == 'Failed' %}
+        <form method="post" class="d-inline">
+          {% csrf_token %}
+          <input type="hidden" name="action" value="retry_failed">
+          <button type="submit" class="md3-btn md3-btn-sm md3-btn-tonal">Retry Remaining Failed Rows</button>
+        </form>
+        {% endif %}
+        <a href="{% url 'hajis:list' %}" class="md3-btn md3-btn-sm md3-btn-primary">View All Hajis</a>
+      </div>
+    </div>
+
+    <!-- Live Progress Bar -->
+    <div class="mb-2 d-flex justify-content-between small fw-semibold">
+      <span id="batchProgressLabel">
+        Importing Hajis: <span id="batchProcessedCount">{{ batch.processed_count }}</span> / <span id="batchReadyCount">{{ batch.ready_count }}</span>
+      </span>
+      <span id="batchProgressPct">{{ batch.progress_percent }}%</span>
+    </div>
+    <div class="progress" style="height: 10px;">
+      <div id="batchProgressBar"
+           class="progress-bar {% if batch.status == 'Processing' %}progress-bar-striped progress-bar-animated{% endif %}"
+           role="progressbar"
+           style="width: {{ batch.progress_percent }}%;">
+      </div>
+    </div>
+
+    {% if batch.last_error %}
+    <div class="alert alert-danger mt-3 mb-0 small">{{ batch.last_error }}</div>
+    {% endif %}
+  </div>
+</div>
+
+<!-- Outcome Counters -->
+<div class="row g-3 mb-4">
+  <div class="col-6 col-md-3">
+    <a href="?exec=ALL" class="text-decoration-none">
+      <div class="md3-card h-100"><div class="md3-card-body py-3">
+        <div class="text-muted small">Total Rows</div>
+        <div class="h4 fw-bold mb-0 tabular-nums">{{ batch.total_rows }}</div>
+      </div></div>
+    </a>
+  </div>
+  <div class="col-6 col-md-3">
+    <a href="?exec=IMPORTED" class="text-decoration-none">
+      <div class="md3-card h-100"><div class="md3-card-body py-3">
+        <div class="text-muted small">Imported Successfully</div>
+        <div class="h4 fw-bold text-success mb-0 tabular-nums" id="kpiImported">{{ batch.imported_count }}</div>
+      </div></div>
+    </a>
+  </div>
+  <div class="col-6 col-md-3">
+    <a href="?exec=SKIPPED" class="text-decoration-none">
+      <div class="md3-card h-100"><div class="md3-card-body py-3">
+        <div class="text-muted small">Skipped (Dup/Error)</div>
+        <div class="h4 fw-bold text-warning-emphasis mb-0 tabular-nums" id="kpiSkipped">{{ batch.skipped_count }}</div>
+      </div></div>
+    </a>
+  </div>
+  <div class="col-6 col-md-3">
+    <a href="?exec=FAILED" class="text-decoration-none">
+      <div class="md3-card h-100"><div class="md3-card-body py-3">
+        <div class="text-muted small">Execution Failed</div>
+        <div class="h4 fw-bold text-danger mb-0 tabular-nums" id="kpiFailed">{{ batch.failed_count }}</div>
+      </div></div>
+    </a>
+  </div>
+</div>
+
+<div class="md3-card">
+  <div class="md3-card-header">
+    <h3 class="md3-card-title">
+      <span class="material-symbols-outlined">list_alt</span>
+      <span>Batch Row Outcomes ({{ exec_filter|title }})</span>
+    </h3>
+  </div>
+  <div class="table-responsive">
+    <table class="table table-hover align-middle mb-0 small">
+      <thead class="table-light">
+        <tr>
+          <th>Row #</th>
+          <th>Haji Name</th>
+          <th>Mobile</th>
+          <th>Aadhaar (Masked)</th>
+          <th>Agent</th>
+          <th>Package</th>
+          <th>Outcome</th>
+          <th>Haji / Note</th>
+        </tr>
+      </thead>
+      <tbody>
+        {% for row in page_obj %}
+        <tr>
+          <td class="tabular-nums fw-bold">#{{ row.row_number }}</td>
+          <td class="fw-semibold">{{ row.full_name|default:"—" }}</td>
+          <td class="tabular-nums">{{ row.contact_number|default:"—" }}</td>
+          <td class="tabular-nums">{{ row.aadhaar_masked|default:"—" }}</td>
+          <td>{{ row.agent_label|default:"—" }}</td>
+          <td>{{ row.package_name|default:"—" }}</td>
+          <td>
+            <span class="md3-badge {% if row.execution_status == 'IMPORTED' %}badge-paid{% elif row.execution_status == 'SKIPPED' %}badge-partial{% elif row.execution_status == 'FAILED' %}badge-unpaid{% else %}badge-neutral{% endif %}">
+              {{ row.get_execution_status_display }}
+            </span>
+          </td>
+          <td>
+            {% if row.created_haji %}
+              <a href="{% url 'hajis:detail' row.created_haji.pk %}" class="fw-semibold text-decoration-none">
+                {{ row.created_haji.formatted_serial }} — View Profile
+              </a>
+            {% else %}
+              <span class="text-muted">{{ row.errors_json|join:" | "|default:row.execution_note }}</span>
+            {% endif %}
+          </td>
+        </tr>
+        {% empty %}
+        <tr><td colspan="8" class="text-center py-4 text-muted">No rows in this status filter.</td></tr>
+        {% endfor %}
+      </tbody>
+    </table>
+  </div>
+</div>
+
+<script>
+(function() {
+  const card = document.getElementById('bulkBatchProgressCard');
+  if (!card || card.dataset.isProcessing !== '1') return;
+  const statusUrl = card.dataset.statusUrl;
+  const poll = () => {
+    fetch(statusUrl, { headers: { 'Accept': 'application/json' } })
+      .then(r => r.json())
+      .then(data => {
+        document.getElementById('batchProcessedCount').textContent = data.processed_count;
+        document.getElementById('batchReadyCount').textContent = data.ready_count;
+        document.getElementById('batchProgressPct').textContent = data.progress_percent + '%';
+        document.getElementById('batchProgressBar').style.width = data.progress_percent + '%';
+        document.getElementById('kpiImported').textContent = data.imported_count;
+        document.getElementById('kpiSkipped').textContent = data.skipped_count;
+        document.getElementById('kpiFailed').textContent = data.failed_count;
+        document.getElementById('batchStatusBadge').textContent = data.status;
+        if (data.summary_message) {
+          document.getElementById('batchSummaryText').textContent = data.summary_message;
+        }
+        if (data.is_finished) {
+          window.location.reload();
+        } else {
+          setTimeout(poll, 1500);
+        }
+      })
+      .catch(() => setTimeout(poll, 3000));
+  };
+  setTimeout(poll, 1200);
+})();
+</script>
+{% endblock %}

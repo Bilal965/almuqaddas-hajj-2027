@@ -95,41 +95,75 @@ def close_tenant_connection(alias):
         delattr(connections._connections, alias)
 
 
+def _get_pg_module_and_admin_conn():
+    """Connect to PostgreSQL admin/master DB using psycopg2 or psycopg v3 without exposing secrets."""
+    master = settings.DATABASES['default']
+    user = os.environ.get('PG_ADMIN_USER', '').strip() or master.get('USER', 'postgres')
+    password = os.environ.get('PG_ADMIN_PASSWORD', '') or master.get('PASSWORD', '')
+    host = os.environ.get('PG_ADMIN_HOST', '').strip() or master.get('HOST', '127.0.0.1')
+    port = os.environ.get('PG_ADMIN_PORT', '').strip() or master.get('PORT', '5432')
+    dbname = os.environ.get('PG_ADMIN_DB', '').strip() or master.get('NAME', 'postgres')
+
+    try:
+        import psycopg2
+        from psycopg2 import sql
+
+        conn = psycopg2.connect(dbname=dbname, user=user, password=password, host=host, port=port)
+        conn.autocommit = True
+        return conn, sql, user, password
+    except ImportError:
+        import psycopg
+        from psycopg import sql
+
+        conn = psycopg.connect(dbname=dbname, user=user, password=password, host=host, port=port, autocommit=True)
+        return conn, sql, user, password
+
+
 def create_physical_tenant_database(db_cfg, raw_password=''):
     """Create the physical PostgreSQL database (or SQLite file) for a newly provisioned tenant."""
     db_name = _validate_db_identifier(db_cfg.db_name)
 
     if db_cfg.db_engine == db_cfg.ENGINE_POSTGRESQL:
-        import psycopg2
-        from psycopg2 import sql
-
-        master = settings.DATABASES['default']
-        conn = psycopg2.connect(
-            dbname=master.get('NAME', 'postgres'),
-            user=master.get('USER', 'postgres'),
-            password=master.get('PASSWORD', ''),
-            host=db_cfg.db_host or master.get('HOST', '127.0.0.1'),
-            port=db_cfg.db_port or master.get('PORT', '5432'),
-        )
-        conn.autocommit = True
+        conn, sql, admin_user, admin_password = _get_pg_module_and_admin_conn()
         try:
             with conn.cursor() as cur:
                 db_user = (db_cfg.db_user or '').strip()
+                created_isolated_role = False
                 if db_user and re.match(r'^[a-zA-Z_][a-zA-Z0-9_]{1,48}$', db_user):
-                    cur.execute('SELECT 1 FROM pg_roles WHERE rolname = %s', [db_user])
-                    if not cur.fetchone():
+                    try:
+                        cur.execute('SELECT 1 FROM pg_roles WHERE rolname = %s', [db_user])
+                        if not cur.fetchone():
+                            cur.execute(
+                                sql.SQL('CREATE ROLE {} WITH LOGIN PASSWORD %s').format(sql.Identifier(db_user)),
+                                [raw_password or 'change-me'],
+                            )
+                        created_isolated_role = True
+                    except Exception:
+                        # Shared hosting (e.g. Webuzo) often disallows CREATEROLE while permitting CREATEDB
+                        created_isolated_role = False
+
+                try:
+                    if created_isolated_role:
                         cur.execute(
-                            sql.SQL('CREATE ROLE {} WITH LOGIN PASSWORD %s').format(sql.Identifier(db_user)),
-                            [raw_password or 'change-me'],
+                            sql.SQL('CREATE DATABASE {} OWNER {}').format(
+                                sql.Identifier(db_name),
+                                sql.Identifier(db_user),
+                            )
                         )
-                    cur.execute(
-                        sql.SQL('CREATE DATABASE {} OWNER {}').format(
-                            sql.Identifier(db_name),
-                            sql.Identifier(db_user),
-                        )
-                    )
-                else:
-                    cur.execute(sql.SQL('CREATE DATABASE {}').format(sql.Identifier(db_name)))
+                    else:
+                        cur.execute(sql.SQL('CREATE DATABASE {}').format(sql.Identifier(db_name)))
+                        if db_cfg.db_user != admin_user or admin_password != raw_password:
+                            from platform_core.crypto import encrypt_secret
+
+                            db_cfg.db_user = admin_user
+                            db_cfg.encrypted_password = encrypt_secret(admin_password)
+                            db_cfg.save(update_fields=['db_user', 'encrypted_password'])
+                except Exception as db_exc:
+                    raise RuntimeError(
+                        f'PostgreSQL tenant database creation failed for "{db_name}": {db_exc}. '
+                        'Grant CREATEDB privilege to the PostgreSQL user on Webuzo, configure PG_ADMIN_USER/PG_ADMIN_PASSWORD, '
+                        'or set TENANT_DB_ENGINE=sqlite in .env.'
+                    ) from db_exc
         finally:
             conn.close()
     else:
@@ -145,18 +179,7 @@ def drop_physical_tenant_database(db_cfg):
     close_tenant_connection(db_cfg.db_alias)
 
     if db_cfg.db_engine == db_cfg.ENGINE_POSTGRESQL:
-        import psycopg2
-        from psycopg2 import sql
-
-        master = settings.DATABASES['default']
-        conn = psycopg2.connect(
-            dbname=master.get('NAME', 'postgres'),
-            user=master.get('USER', 'postgres'),
-            password=master.get('PASSWORD', ''),
-            host=db_cfg.db_host or master.get('HOST', '127.0.0.1'),
-            port=db_cfg.db_port or master.get('PORT', '5432'),
-        )
-        conn.autocommit = True
+        conn, sql, _, _ = _get_pg_module_and_admin_conn()
         try:
             with conn.cursor() as cur:
                 cur.execute(

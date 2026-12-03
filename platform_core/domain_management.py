@@ -37,7 +37,11 @@ def resolve_company_by_host(host):
     if domain_rec:
         return domain_rec.company
 
-    # Check platform subdomain fallback (e.g., agency2.platformdomain.com)
+    # Check platform subdomain fallback (e.g., agency2.crm.teamalmuqaddas.tech)
+    # Only fall back if no explicit inactive/unverified TenantDomain blocks this exact hostname.
+    if TenantDomain.objects.filter(domain__iexact=clean_host).exists():
+        return None
+
     platform_domain = GlobalPlatformSettings.get_solo().platform_domain.strip().lower()
     suffix = f'.{platform_domain}'
     if platform_domain and clean_host.endswith(suffix):
@@ -47,7 +51,7 @@ def resolve_company_by_host(host):
 
             return (
                 Company.objects.select_related('db_config', 'subscription', 'subscription__plan')
-                .filter(subdomain__iexact=sub)
+                .filter(subdomain__iexact=sub, provisioning_status=Company.PROVISION_READY)
                 .first()
             )
     return None

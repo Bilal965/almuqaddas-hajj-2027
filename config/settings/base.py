@@ -19,31 +19,50 @@ TENANT_DB_ENCRYPTION_KEY = os.environ.get('TENANT_DB_ENCRYPTION_KEY', '')
 
 DEBUG = os.environ.get('DJANGO_DEBUG', 'True').strip().lower() in ('1', 'true', 'yes')
 
-# ALLOWED_HOSTS = [
-#     h.strip()
-#     for h in os.environ.get(
-#         'DJANGO_ALLOWED_HOSTS',
-#         '127.0.0.1,localhost,crm.teamalmuqaddas.tech,alislam.localhost'
-#     ).split(',')
-#     if h.strip()
-# ]
-ALLOWED_HOSTS = ['*']
-# CSRF_TRUSTED_ORIGINS = [
-#     o.strip()
-#     for o in os.environ.get(
-#         'DJANGO_CSRF_TRUSTED_ORIGINS',
-#         'http://crm.teamalmuqaddas.tech,http://127.0.0.1:30002,http://localhost:30002'
-#     ).split(',')
-#     if o.strip()
-# ]
-CSRF_TRUSTED_ORIGINS = [
-    o.strip()
-    for o in os.environ.get(
-        'DJANGO_CSRF_TRUSTED_ORIGINS',
-        'http://localhost:8000'
-    ).split(',')
-    if o.strip()
+# Platform Configuration Defaults (needed before ALLOWED_HOSTS / CSRF_TRUSTED_ORIGINS)
+PLATFORM_NAME = os.environ.get('PLATFORM_NAME', 'Al-Muqaddas SaaS Platform')
+PLATFORM_DOMAIN = os.environ.get('PLATFORM_DOMAIN', 'localhost').strip().lower().rstrip('/')
+
+_env_hosts = [
+    h.strip()
+    for h in os.environ.get('DJANGO_ALLOWED_HOSTS', '').split(',')
+    if h.strip()
 ]
+if _env_hosts:
+    ALLOWED_HOSTS = list(dict.fromkeys(_env_hosts))
+else:
+    ALLOWED_HOSTS = ['localhost', '127.0.0.1', '.localhost']
+
+if PLATFORM_DOMAIN and PLATFORM_DOMAIN != 'localhost':
+    for _h in (PLATFORM_DOMAIN, f'.{PLATFORM_DOMAIN}'):
+        if _h not in ALLOWED_HOSTS:
+            ALLOWED_HOSTS.append(_h)
+
+
+def _clean_origin(origin):
+    o = (origin or '').strip().rstrip('/')
+    if not o or o.endswith(':'):
+        return ''
+    return o
+
+
+_env_origins = [
+    _clean_origin(o)
+    for o in os.environ.get('DJANGO_CSRF_TRUSTED_ORIGINS', '').split(',')
+]
+CSRF_TRUSTED_ORIGINS = [o for o in _env_origins if o]
+if not CSRF_TRUSTED_ORIGINS:
+    CSRF_TRUSTED_ORIGINS = [
+        'http://localhost:8000',
+        'http://127.0.0.1:8000',
+        'http://*.localhost:8000',
+    ]
+
+if PLATFORM_DOMAIN and PLATFORM_DOMAIN != 'localhost':
+    for _scheme in ('https', 'http'):
+        for _origin in (f'{_scheme}://{PLATFORM_DOMAIN}', f'{_scheme}://*.{PLATFORM_DOMAIN}'):
+            if _origin not in CSRF_TRUSTED_ORIGINS:
+                CSRF_TRUSTED_ORIGINS.append(_origin)
 PLATFORM_APPS = [
     'platform_core',
     'platform_admin',
@@ -59,6 +78,7 @@ TENANT_APPS = [
     'bookings',
     'payments',
     'documents',
+    'bulk_imports',
     'reports',
     'audit',
 ]
@@ -138,11 +158,17 @@ else:
 
 DATABASE_ROUTERS = ['config.database_routers.TenantDatabaseRouter']
 
-# Directory for tenant SQLite databases (local dev mode) & backups
-TENANT_DB_DIR = BASE_DIR / 'tenant_dbs'
-TENANT_DB_DIR.mkdir(exist_ok=True)
+# Directory for tenant SQLite databases (always resolved to an absolute path) & backups
+_raw_tenant_dir = os.environ.get('TENANT_DB_DIR', '').strip()
+if _raw_tenant_dir:
+    _td = Path(_raw_tenant_dir)
+    TENANT_DB_DIR = _td if _td.is_absolute() else (BASE_DIR / _td)
+else:
+    TENANT_DB_DIR = BASE_DIR / 'tenant_dbs'
+TENANT_DB_DIR.mkdir(parents=True, exist_ok=True)
 BACKUP_DIR = BASE_DIR / 'backups'
 BACKUP_DIR.mkdir(exist_ok=True)
+TENANT_DB_ENGINE = os.environ.get('TENANT_DB_ENGINE', '').strip().lower()
 
 AUTH_USER_MODEL = 'accounts.CustomUser'
 
@@ -213,6 +239,20 @@ MAX_UPLOAD_FILE_SIZE = 5 * 1024 * 1024
 DATA_UPLOAD_MAX_MEMORY_SIZE = 10 * 1024 * 1024
 FILE_UPLOAD_MAX_MEMORY_SIZE = 5 * 1024 * 1024
 
+# Central OCR & Background Processing Configuration (never exposed to tenant UI)
+OCR_PROVIDER = os.environ.get('OCR_PROVIDER', 'rapidocr').strip()
+OCR_TESSERACT_CMD = os.environ.get('OCR_TESSERACT_CMD', '').strip()
+OCR_AI_ENDPOINT = os.environ.get('OCR_AI_ENDPOINT', '').strip()
+OCR_AI_API_KEY = os.environ.get('OCR_AI_API_KEY', '').strip()
+OCR_ASYNC_ENABLED = os.environ.get('OCR_ASYNC_ENABLED', 'True').strip().lower() in ('1', 'true', 'yes')
+BULK_IMPORT_MAX_FILE_SIZE = int(os.environ.get('BULK_IMPORT_MAX_FILE_SIZE', str(10 * 1024 * 1024)))
+BULK_IMPORT_BATCH_SIZE = int(os.environ.get('BULK_IMPORT_BATCH_SIZE', '50'))
+BULK_IMPORT_ASYNC_THRESHOLD = int(os.environ.get('BULK_IMPORT_ASYNC_THRESHOLD', '25'))
+BULK_IMPORT_SYNC = os.environ.get('BULK_IMPORT_SYNC', 'False').strip().lower() in ('1', 'true', 'yes')
+CELERY_BROKER_URL = os.environ.get('CELERY_BROKER_URL', '').strip()
+CELERY_RESULT_BACKEND = os.environ.get('CELERY_RESULT_BACKEND', '').strip()
+MALWARE_SCAN_COMMAND = os.environ.get('MALWARE_SCAN_COMMAND', '').strip()
+
 # Email Settings
 EMAIL_BACKEND = os.environ.get('EMAIL_BACKEND', 'django.core.mail.backends.console.EmailBackend')
 EMAIL_HOST = os.environ.get('EMAIL_HOST', 'localhost')
@@ -221,10 +261,6 @@ EMAIL_USE_TLS = os.environ.get('EMAIL_USE_TLS', 'True').lower() in ('1', 'true',
 EMAIL_HOST_USER = os.environ.get('EMAIL_HOST_USER', '')
 EMAIL_HOST_PASSWORD = os.environ.get('EMAIL_HOST_PASSWORD', '')
 DEFAULT_FROM_EMAIL = os.environ.get('DEFAULT_FROM_EMAIL', 'Platform Support <noreply@localhost>')
-
-# Platform Configuration Defaults
-PLATFORM_NAME = os.environ.get('PLATFORM_NAME', 'Umrah & Hajj SaaS Platform')
-PLATFORM_DOMAIN = os.environ.get('PLATFORM_DOMAIN', 'localhost')
 
 LOGS_DIR = BASE_DIR / 'logs'
 LOGS_DIR.mkdir(exist_ok=True)

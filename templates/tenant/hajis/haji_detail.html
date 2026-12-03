@@ -124,6 +124,18 @@
             <div class="text-muted">Aadhaar Number</div>
             <div class="fw-semibold tabular-nums">{{ haji.masked_aadhaar }}</div>
           </div>
+          {% if haji.gender or haji.nationality %}
+          <div class="col-6">
+            <div class="text-muted">Gender / Nationality</div>
+            <div class="fw-semibold">{{ haji.gender|default:"—" }} / {{ haji.nationality|default:"—" }}</div>
+          </div>
+          {% endif %}
+          {% if haji.father_name or haji.parent_spouse_name %}
+          <div class="col-6">
+            <div class="text-muted">Father / Parent / Spouse</div>
+            <div class="fw-semibold">{{ haji.father_name|default:haji.parent_spouse_name|default:"—" }}</div>
+          </div>
+          {% endif %}
         </div>
       </div>
     </div>
@@ -145,7 +157,7 @@
           <div class="col-6"><span class="text-muted d-block">Floor Number</span><strong>{{ haji.floor_number|default:"—" }}</strong></div>
           <div class="col-12"><span class="text-muted d-block">Street / Building</span><strong>{{ haji.street_building|default:"—" }}</strong></div>
           <div class="col-6"><span class="text-muted d-block">Area / Locality</span><strong>{{ haji.area_locality|default:"—" }}</strong></div>
-          <div class="col-6"><span class="text-muted d-block">City</span><strong>{{ haji.city|default:"—" }}</strong></div>
+          <div class="col-6"><span class="text-muted d-block">City {% if haji.district %}/ District{% endif %}</span><strong>{{ haji.city|default:"—" }}{% if haji.district %} ({{ haji.district }}){% endif %}</strong></div>
           <div class="col-4"><span class="text-muted d-block">State</span><strong>{{ haji.state|default:"—" }}</strong></div>
           <div class="col-4"><span class="text-muted d-block">PIN Code</span><strong class="tabular-nums">{{ haji.pin_code|default:"—" }}</strong></div>
           <div class="col-4"><span class="text-muted d-block">Country</span><strong>{{ haji.country|default:"—" }}</strong></div>
@@ -185,6 +197,11 @@
             <div class="col-6"><div class="text-muted">Place of Issue</div><div class="fw-semibold">{{ haji.passport_issue_place|default:"—" }}</div></div>
             <div class="col-6"><div class="text-muted">Issue Date</div><div class="fw-semibold tabular-nums">{{ haji.passport_issue_date|date:"d-M-Y"|default:"—" }}</div></div>
             <div class="col-6"><div class="text-muted">Expiry Date</div><div class="fw-bold tabular-nums">{{ haji.passport_expiry_date|date:"d-M-Y"|default:"—" }}</div></div>
+            {% if haji.passport_holder_name or haji.passport_type or haji.passport_issuing_authority or haji.mother_name %}
+            <div class="col-6"><div class="text-muted">Holder Name (Passport)</div><div class="fw-semibold">{{ haji.passport_holder_name|default:"—" }}</div></div>
+            <div class="col-6"><div class="text-muted">Type / Authority</div><div class="fw-semibold">{{ haji.passport_type|default:"—" }}{% if haji.passport_issuing_authority %} ({{ haji.passport_issuing_authority }}){% endif %}</div></div>
+            <div class="col-6"><div class="text-muted">Mother Name</div><div class="fw-semibold">{{ haji.mother_name|default:"—" }}</div></div>
+            {% endif %}
           </div>
           <div class="pt-2 border-top">
             <div class="text-muted small mb-2">Passport Upload</div>
@@ -280,6 +297,28 @@
           </div>
           {% if haji.vaccination_remarks %}
           <div class="col-12"><span class="text-muted">Remarks:</span> {{ haji.vaccination_remarks }}</div>
+          {% endif %}
+          {% if request.user.can_view_sensitive_identity %}
+            {% if haji.pan_holder_name or haji.pan_father_name or haji.pan_dob or haji.aadhaar_holder_name or haji.aadhaar_dob or haji.aadhaar_address %}
+            <div class="col-12 pt-2 border-top">
+              <div class="text-muted fw-semibold mb-1" style="font-size: 11px;">PAN &amp; AADHAAR PROFILE METADATA</div>
+              {% if haji.pan_holder_name %}<div><strong>PAN Name:</strong> {{ haji.pan_holder_name }}{% if haji.pan_father_name %} · <strong>Father:</strong> {{ haji.pan_father_name }}{% endif %}{% if haji.pan_dob %} · <strong>PAN DOB:</strong> {{ haji.pan_dob|date:"d-M-Y" }}{% endif %}</div>{% endif %}
+              {% if haji.aadhaar_holder_name or haji.aadhaar_dob %}<div><strong>Aadhaar Name:</strong> {{ haji.aadhaar_holder_name|default:"—" }}{% if haji.aadhaar_dob %} · <strong>DOB:</strong> {{ haji.aadhaar_dob|date:"d-M-Y" }}{% endif %}{% if haji.aadhaar_gender %} · <strong>Gender:</strong> {{ haji.aadhaar_gender }}{% endif %}</div>{% endif %}
+              {% if haji.aadhaar_address %}<div><strong>Aadhaar Address:</strong> {{ haji.aadhaar_address }}</div>{% endif %}
+            </div>
+            {% endif %}
+            {% if haji.passport_front_ref or haji.passport_back_ref or haji.pan_doc_ref or haji.aadhaar_doc_front_ref or haji.aadhaar_doc_back_ref %}
+            <div class="col-12 pt-2 border-top">
+              <div class="text-muted fw-semibold mb-1" style="font-size: 11px;">IMPORTED DOCUMENT FILE REFERENCES (UPLOAD REQUIRED TO VERIFY)</div>
+              <div class="small text-muted">
+                {% if haji.passport_front_ref %}<div>Passport Front Ref: <code>{{ haji.passport_front_ref }}</code></div>{% endif %}
+                {% if haji.passport_back_ref %}<div>Passport Back Ref: <code>{{ haji.passport_back_ref }}</code></div>{% endif %}
+                {% if haji.pan_doc_ref %}<div>PAN Ref: <code>{{ haji.pan_doc_ref }}</code></div>{% endif %}
+                {% if haji.aadhaar_doc_front_ref %}<div>Aadhaar Front Ref: <code>{{ haji.aadhaar_doc_front_ref }}</code></div>{% endif %}
+                {% if haji.aadhaar_doc_back_ref %}<div>Aadhaar Back Ref: <code>{{ haji.aadhaar_doc_back_ref }}</code></div>{% endif %}
+              </div>
+            </div>
+            {% endif %}
           {% endif %}
         </div>
 
@@ -518,24 +557,50 @@
         {% if documents %}
         <div class="list-group list-group-flush">
           {% for doc in documents %}
-          <div class="list-group-item px-0 py-3 d-flex justify-content-between align-items-center flex-wrap gap-2">
-            <div class="d-flex align-items-center gap-3 min-w-0">
-              <span class="material-symbols-outlined text-primary">{% if doc.is_pdf %}picture_as_pdf{% else %}image{% endif %}</span>
-              <div class="min-w-0">
-                <div class="fw-semibold text-truncate">{{ doc.display_title }}</div>
-                <div class="text-muted small text-truncate">{{ doc.get_document_type_display }} • {{ doc.original_filename }} ({{ doc.file_size|filesize_kb }})</div>
+          <div class="list-group-item px-0 py-3">
+            <div class="d-flex justify-content-between align-items-center flex-wrap gap-2">
+              <div class="d-flex align-items-center gap-3 min-w-0">
+                <span class="material-symbols-outlined text-primary">{% if doc.is_pdf %}picture_as_pdf{% else %}image{% endif %}</span>
+                <div class="min-w-0">
+                  <div class="fw-semibold text-truncate d-flex align-items-center gap-2 flex-wrap">
+                    <span>{{ doc.display_title }}</span>
+                    {% if doc.document_type in doc.OCR_DOCUMENT_TYPES %}
+                      {% if doc.ocr_status == 'COMPLETED' %}
+                      <span class="ocr-status-pill ocr-pill-green">OCR Verified</span>
+                      {% elif doc.ocr_status == 'NEEDS_REVIEW' %}
+                      <span class="ocr-status-pill ocr-pill-amber">OCR Pending Review</span>
+                      {% elif doc.ocr_status == 'FAILED' %}
+                      <span class="ocr-status-pill ocr-pill-red">OCR Failed</span>
+                      {% elif doc.ocr_status == 'PROCESSING' %}
+                      <span class="ocr-status-pill ocr-pill-amber">OCR Processing</span>
+                      {% endif %}
+                    {% endif %}
+                  </div>
+                  <div class="text-muted small text-truncate">{{ doc.get_document_type_display }} • {{ doc.original_filename }} ({{ doc.file_size|filesize_kb }})</div>
+                  {% with ext=doc.latest_extraction %}
+                  {% if ext %}
+                  <div class="small text-muted mt-1">
+                    Provider: {{ ext.provider_name }} • Status: {{ ext.get_verification_status_display }}
+                    {% if ext.verified_by %} • Verified by {{ ext.verified_by.display_name }} ({{ ext.verified_at|date:"d-M-Y H:i" }}){% endif %}
+                  </div>
+                  {% endif %}
+                  {% endwith %}
+                </div>
+              </div>
+              <div class="d-flex gap-2">
+                <a href="{% url 'documents:serve_document' doc.pk %}" target="_blank" class="md3-btn md3-btn-sm md3-btn-outlined">Preview</a>
+                <a href="{% url 'documents:serve_document' doc.pk %}?download=1" class="md3-btn md3-btn-sm md3-btn-tonal">Download</a>
+                {% if request.user.can_manage_hajis %}
+                <form method="post" action="{% url 'documents:delete_document' doc.pk %}" onsubmit="return confirm('Delete this document permanently?');">
+                  {% csrf_token %}
+                  <button type="submit" class="md3-btn md3-btn-sm md3-btn-danger-outlined">Delete</button>
+                </form>
+                {% endif %}
               </div>
             </div>
-            <div class="d-flex gap-2">
-              <a href="{% url 'documents:serve_document' doc.pk %}" target="_blank" class="md3-btn md3-btn-sm md3-btn-outlined">Preview</a>
-              <a href="{% url 'documents:serve_document' doc.pk %}?download=1" class="md3-btn md3-btn-sm md3-btn-tonal">Download</a>
-              {% if request.user.can_manage_hajis %}
-              <form method="post" action="{% url 'documents:delete_document' doc.pk %}" onsubmit="return confirm('Delete this document permanently?');">
-                {% csrf_token %}
-                <button type="submit" class="md3-btn md3-btn-sm md3-btn-danger-outlined">Delete</button>
-              </form>
-              {% endif %}
-            </div>
+            {% if doc.ocr_error %}
+            <div class="small text-danger mt-1">{{ doc.ocr_error }}</div>
+            {% endif %}
           </div>
           {% endfor %}
         </div>

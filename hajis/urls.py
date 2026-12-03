@@ -7,6 +7,7 @@ urlpatterns = [
     path('', views.haji_list_view, name='list'),
     path('search-ajax/', views.haji_search_ajax, name='search_ajax'),
     path('api/validate-unique/', views.haji_validate_unique_ajax, name='validate_unique_ajax'),
+    path('draft/save/', views.haji_save_draft_ajax, name='save_draft_ajax'),
     path('export/excel/', views.haji_export_excel_view, name='export_excel'),
     path('export/pdf/', views.haji_export_pdf_view, name='export_pdf'),
     path('new/', views.haji_create_view, name='create'),

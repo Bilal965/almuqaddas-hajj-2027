@@ -61,6 +61,16 @@
         <span>Add New Haji</span>
       </a>
       {% endif %}
+      {% if request.user.can_bulk_import %}
+      <a href="{% url 'bulk_imports:upload' %}" class="crm-nav-link {% if request.resolver_match.app_name == 'bulk_imports' and request.resolver_match.url_name in 'upload,preview' %}active{% endif %}">
+        <span class="material-symbols-outlined">upload_file</span>
+        <span>Bulk Import Hajis</span>
+      </a>
+      <a href="{% url 'bulk_imports:history' %}" class="crm-nav-link {% if request.resolver_match.app_name == 'bulk_imports' and request.resolver_match.url_name in 'history,detail' %}active{% endif %}">
+        <span class="material-symbols-outlined">history</span>
+        <span>Import History</span>
+      </a>
+      {% endif %}
       <a href="{% url 'agents:list' %}" class="crm-nav-link {% if active_nav == 'agents' %}active{% endif %}">
         <span class="material-symbols-outlined">support_agent</span>
         <span>Agents</span>

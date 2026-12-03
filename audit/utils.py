@@ -17,6 +17,8 @@ SENSITIVE_AUDIT_FIELDS = {
     'passport_number',
     'passport_hash',
     'normalized_passport',
+    'sensitive_encrypted_json',
+    'encrypted_form_json',
 }
 
 

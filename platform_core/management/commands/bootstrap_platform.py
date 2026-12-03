@@ -29,7 +29,11 @@ class Command(BaseCommand):
         self.stdout.write('1. Applying Master database migrations...')
         call_command('migrate', database='default', interactive=False, verbosity=1)
 
-        GlobalPlatformSettings.get_solo()
+        cfg = GlobalPlatformSettings.get_solo()
+        configured_domain = (getattr(settings, 'PLATFORM_DOMAIN', '') or 'localhost').strip().lower()
+        if configured_domain != 'localhost' and cfg.platform_domain == 'localhost':
+            cfg.platform_domain = configured_domain
+            cfg.save(update_fields=['platform_domain', 'updated_at'])
 
         # 2. Seed Subscription Plans
         plans_spec = [

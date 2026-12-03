@@ -66,6 +66,15 @@ class TenantProvisioningService:
 
         if len(clean_slug) < 2:
             raise ValidationError('Company identifier slug must be at least 2 alphanumeric characters.')
+
+        # Clean up any previously failed partial attempt with the same slug/subdomain so retries succeed cleanly
+        Company.objects.filter(
+            slug=clean_slug, provisioning_status=Company.PROVISION_FAILED
+        ).delete()
+        Company.objects.filter(
+            subdomain=clean_sub, provisioning_status=Company.PROVISION_FAILED
+        ).delete()
+
         if Company.objects.filter(slug=clean_slug).exists():
             raise ValidationError(f'A company with slug "{clean_slug}" already exists.')
         if Company.objects.filter(subdomain=clean_sub).exists():
@@ -89,7 +98,7 @@ class TenantProvisioningService:
                     max_users=15,
                     max_hajis=1000,
                     storage_limit_mb=4096,
-                    available_modules=['hajis', 'packages', 'payments', 'reports', 'documents', 'audit'],
+                    available_modules=['hajis', 'agents', 'packages', 'payments', 'reports', 'documents', 'audit'],
                 )
 
         # 1. Register Company in Master DB
@@ -108,11 +117,17 @@ class TenantProvisioningService:
         )
         cls._log_step(company, 'REGISTER_COMPANY', f'Registered company "{company.name}" in master catalog.')
 
-        db_engine = (
-            TenantDatabaseConfig.ENGINE_POSTGRESQL
-            if settings.DATABASES['default']['ENGINE'].endswith('postgresql')
-            else TenantDatabaseConfig.ENGINE_SQLITE
-        )
+        configured_tenant_engine = getattr(settings, 'TENANT_DB_ENGINE', '').strip().lower()
+        if configured_tenant_engine in ('sqlite', 'sqlite3'):
+            db_engine = TenantDatabaseConfig.ENGINE_SQLITE
+        elif configured_tenant_engine in ('postgresql', 'postgres'):
+            db_engine = TenantDatabaseConfig.ENGINE_POSTGRESQL
+        else:
+            db_engine = (
+                TenantDatabaseConfig.ENGINE_POSTGRESQL
+                if settings.DATABASES['default']['ENGINE'].endswith('postgresql')
+                else TenantDatabaseConfig.ENGINE_SQLITE
+            )
         master_db = settings.DATABASES['default']
         db_user = f'usr_{clean_slug}'[:32] if db_engine == TenantDatabaseConfig.ENGINE_POSTGRESQL else ''
         raw_db_password = secrets.token_urlsafe(18) if db_engine == TenantDatabaseConfig.ENGINE_POSTGRESQL else ''
@@ -245,11 +260,23 @@ class TenantProvisioningService:
 
         except Exception as exc:
             cls._log_step(company, 'ROLLBACK', f'Provisioning failed: {exc}', status=ProvisioningLog.STATUS_ERROR)
+            PlatformAuditLog.objects.create(
+                admin=created_by,
+                admin_username=created_by.username if created_by else 'system',
+                action='PROVISION_FAILED',
+                target_type='Company',
+                target_id=str(company.pk),
+                target_repr=company.name,
+                details=str(exc)[:500],
+            )
             if physical_db_created and db_cfg is not None:
                 try:
                     drop_physical_tenant_database(db_cfg)
                 except Exception:
                     pass
+            company.domains.all().delete()
+            if db_cfg is not None:
+                db_cfg.delete()
             company.provisioning_status = Company.PROVISION_FAILED
             company.provisioning_error = str(exc)
             company.status = Company.STATUS_INACTIVE
