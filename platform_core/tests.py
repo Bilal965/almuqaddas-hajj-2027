@@ -280,3 +280,77 @@ class PlatformMultiTenantIsolationTests(MultiTenantTestCase):
             self.assertRedirects(haji_res, reverse('hajis:detail', kwargs={'pk': created_pk}))
             with use_tenant(self.company):
                 self.assertFalse(Haji.objects.filter(surname='Aziz').exists())
+
+    def test_production_proxy_headers_and_no_redirect_loop(self):
+        """Verify HTTPS proxy headers (X-Forwarded-Proto, X-Forwarded-Ssl, CF-Visitor) avoid redirect loops and pass CSRF login."""
+        import importlib
+        import config.settings.production as prod_cfg
+
+        importlib.reload(prod_cfg)
+        self.assertFalse(prod_cfg.DEBUG)
+        # Production defaults SECURE_SSL_REDIRECT=False so reverse proxies don't trigger ERR_TOO_MANY_REDIRECTS
+        self.assertFalse(prod_cfg.SECURE_SSL_REDIRECT)
+        self.assertEqual(prod_cfg.SECURE_PROXY_SSL_HEADER, ('HTTP_X_FORWARDED_PROTO', 'https'))
+
+        add_company_domain(
+            self.company,
+            'deluxe.crm.teamalmuqaddas.tech',
+            domain_type=TenantDomain.TYPE_SUBDOMAIN,
+            is_primary=False,
+            verify=True,
+        )
+        with use_tenant(self.company):
+            CustomUser.objects.create_user(
+                username='deluxe_staff',
+                email='deluxe@test.local',
+                password='StrongPassword123!',
+                role=CustomUser.ROLE_BOOKING_STAFF,
+            )
+
+        with override_settings(
+            ALLOWED_HOSTS=['deluxe.crm.teamalmuqaddas.tech', '.crm.teamalmuqaddas.tech', 'localhost', '127.0.0.1'],
+            CSRF_TRUSTED_ORIGINS=['https://deluxe.crm.teamalmuqaddas.tech', 'https://*.crm.teamalmuqaddas.tech'],
+            SECURE_PROXY_SSL_HEADER=('HTTP_X_FORWARDED_PROTO', 'https'),
+            SECURE_SSL_REDIRECT=True,
+            SESSION_COOKIE_SECURE=True,
+            CSRF_COOKIE_SECURE=True,
+        ):
+            # Simulate Cloudflare CF-Visitor HTTPS header without HTTP_X_FORWARDED_PROTO: must NOT redirect-loop
+            res_cf = self.client.get(
+                reverse('accounts:login'),
+                HTTP_HOST='deluxe.crm.teamalmuqaddas.tech',
+                HTTP_CF_VISITOR='{"scheme":"https"}',
+            )
+            self.assertEqual(res_cf.status_code, 200)
+
+            # Simulate Apache HTTP_X_FORWARDED_SSL='on': must NOT redirect-loop
+            res_ssl = self.client.get(
+                reverse('accounts:login'),
+                HTTP_HOST='deluxe.crm.teamalmuqaddas.tech',
+                HTTP_X_FORWARDED_SSL='on',
+            )
+            self.assertEqual(res_ssl.status_code, 200)
+
+            # Enforce real CSRF check and sign in over HTTPS proxy header -> 302 to dashboard (never 403)
+            from django.test import Client as DjangoClient
+            csrf_client = DjangoClient(enforce_csrf_checks=True)
+            login_page = csrf_client.get(
+                reverse('accounts:login'),
+                HTTP_HOST='deluxe.crm.teamalmuqaddas.tech',
+                HTTP_X_FORWARDED_PROTO='https',
+            )
+            self.assertEqual(login_page.status_code, 200)
+            csrf_token = csrf_client.cookies['csrftoken'].value
+            post_res = csrf_client.post(
+                reverse('accounts:login'),
+                {
+                    'identifier': 'deluxe_staff',
+                    'password': 'StrongPassword123!',
+                    'csrfmiddlewaretoken': csrf_token,
+                },
+                HTTP_HOST='deluxe.crm.teamalmuqaddas.tech',
+                HTTP_X_FORWARDED_PROTO='https',
+                HTTP_REFERER='https://deluxe.crm.teamalmuqaddas.tech/accounts/login/',
+            )
+            self.assertEqual(post_res.status_code, 302)
+            self.assertEqual(post_res['Location'], '/')

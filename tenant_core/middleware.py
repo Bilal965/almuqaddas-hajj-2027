@@ -9,6 +9,21 @@ from tenant_core.state import clear_current_tenant, set_current_tenant
 HOSTNAME_RE = re.compile(r'^[a-z0-9.-]{1,253}$')
 
 
+class ProxySSLHeaderMiddleware:
+    """Normalize Apache X-Forwarded-Ssl / Cloudflare CF-Visitor into HTTP_X_FORWARDED_PROTO before SecurityMiddleware."""
+
+    def __init__(self, get_response):
+        self.get_response = get_response
+
+    def __call__(self, request):
+        if not request.META.get('HTTP_X_FORWARDED_PROTO'):
+            xf_ssl = (request.META.get('HTTP_X_FORWARDED_SSL') or '').strip().lower()
+            cf_visitor = (request.META.get('HTTP_CF_VISITOR') or '').lower()
+            if xf_ssl in ('on', '1', 'true') or '"https"' in cf_visitor:
+                request.META['HTTP_X_FORWARDED_PROTO'] = 'https'
+        return self.get_response(request)
+
+
 class TenantResolutionMiddleware:
     """
     Resolves the tenant strictly from verified HTTP_HOST records in the Master DB.

@@ -26,7 +26,7 @@ PLATFORM_DOMAIN = os.environ.get('PLATFORM_DOMAIN', 'localhost').strip().lower()
 _env_hosts = [
     h.strip()
     for h in os.environ.get('DJANGO_ALLOWED_HOSTS', '').split(',')
-    if h.strip()
+    if h.strip() and h.strip() != 'DJANGO_ALLOWED_HOSTS' and ' ' not in h.strip()
 ]
 if _env_hosts:
     ALLOWED_HOSTS = list(dict.fromkeys(_env_hosts))
@@ -41,7 +41,7 @@ if PLATFORM_DOMAIN and PLATFORM_DOMAIN != 'localhost':
 
 def _clean_origin(origin):
     o = (origin or '').strip().rstrip('/')
-    if not o or o.endswith(':'):
+    if not o or o.endswith(':') or '://' not in o:
         return ''
     return o
 
@@ -95,6 +95,7 @@ SHARED_DJANGO_APPS = [
 INSTALLED_APPS = SHARED_DJANGO_APPS + PLATFORM_APPS + TENANT_APPS
 
 MIDDLEWARE = [
+    'tenant_core.middleware.ProxySSLHeaderMiddleware',
     'django.middleware.security.SecurityMiddleware',
     'whitenoise.middleware.WhiteNoiseMiddleware',
     'django.contrib.sessions.middleware.SessionMiddleware',

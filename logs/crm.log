@@ -3868,3 +3868,7 @@ django.db.utils.OperationalError: no such column: accounts_companysettings.max_b
 [2026-12-03 16:46:53,990] ERROR django.server "GET /accounts/login/ HTTP/1.1" 500 210019
 [2026-12-03 16:47:47,743] WARNING django.request Not Found: /favicon.ico
 [2026-12-03 16:47:47,743] WARNING django.server "GET /favicon.ico HTTP/1.1" 404 4044
+[2026-12-03 19:20:54,404] WARNING django.request Not Found: /
+[2026-12-03 19:20:54,416] WARNING django.request Forbidden: /
+[2026-12-03 19:21:06,429] WARNING django.request Not Found: /hajis/1/
+[2026-12-03 19:21:15,146] WARNING django.request Not Found: /
