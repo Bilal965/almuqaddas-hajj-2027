@@ -20,6 +20,8 @@ def resolve_company_by_host(host):
     Resolve Company strictly from verified & active TenantDomain records in Master DB.
     Falls back to verified subdomain matching `<subdomain>.<platform_domain>`.
     """
+    from django.conf import settings
+
     clean_host = (host or '').split(':')[0].strip().lower()
     if not clean_host:
         return None
@@ -43,17 +45,29 @@ def resolve_company_by_host(host):
         return None
 
     platform_domain = GlobalPlatformSettings.get_solo().platform_domain.strip().lower()
-    suffix = f'.{platform_domain}'
-    if platform_domain and clean_host.endswith(suffix):
-        sub = clean_host[:-len(suffix)]
-        if sub and '.' not in sub:
-            from platform_core.models import Company
+    base_domains = [platform_domain]
+    cfg_domain = (getattr(settings, 'PLATFORM_DOMAIN', '') or '').strip().lower()
+    if cfg_domain and cfg_domain not in base_domains:
+        base_domains.append(cfg_domain)
+    if getattr(settings, 'DEBUG', False):
+        for dev_base in ('localhost', 'crm.teamalmuqaddas.tech'):
+            if dev_base not in base_domains:
+                base_domains.append(dev_base)
 
-            return (
-                Company.objects.select_related('db_config', 'subscription', 'subscription__plan')
-                .filter(subdomain__iexact=sub, provisioning_status=Company.PROVISION_READY)
-                .first()
-            )
+    for base_dom in base_domains:
+        suffix = f'.{base_dom}'
+        if base_dom and clean_host.endswith(suffix):
+            sub = clean_host[:-len(suffix)]
+            if sub and '.' not in sub:
+                from platform_core.models import Company
+
+                comp = (
+                    Company.objects.select_related('db_config', 'subscription', 'subscription__plan')
+                    .filter(subdomain__iexact=sub, provisioning_status=Company.PROVISION_READY)
+                    .first()
+                )
+                if comp:
+                    return comp
     return None
 
 

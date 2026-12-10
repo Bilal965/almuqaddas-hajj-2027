@@ -1,0 +1,29 @@
+# Environment & Secrets
+.env
+.env.*
+!.env.example
+
+# Python Bytecode & Caches
+__pycache__/
+*.py[cod]
+*$py.class
+*.egg-info/
+.pytest_cache/
+
+# Virtual Environments
+venv/
+.venv/
+env/
+
+# Databases & Runtime Data
+*.sqlite3
+*.sqlite3-journal
+*.db
+tenant_dbs/
+backups/
+media/
+
+# Logs & Static Build
+*.log
+logs/
+staticfiles/

@@ -31,7 +31,13 @@ _env_hosts = [
 if _env_hosts:
     ALLOWED_HOSTS = list(dict.fromkeys(_env_hosts))
 else:
-    ALLOWED_HOSTS = ['localhost', '127.0.0.1', '.localhost']
+    ALLOWED_HOSTS = [
+        'localhost',
+        '127.0.0.1',
+        '.localhost',
+        'crm.teamalmuqaddas.tech',
+        '.crm.teamalmuqaddas.tech',
+    ]
 
 if PLATFORM_DOMAIN and PLATFORM_DOMAIN != 'localhost':
     for _h in (PLATFORM_DOMAIN, f'.{PLATFORM_DOMAIN}'):

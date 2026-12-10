@@ -4335,3 +4335,7 @@ django.core.exceptions.PermissionDenied: You do not have permission to view fina
 [2026-12-10 13:10:38,794] WARNING django.server "GET /favicon.ico HTTP/1.1" 404 4198
 [2026-12-10 13:10:46,279] WARNING django.request Not Found: /favicon.ico
 [2026-12-10 13:10:46,280] WARNING django.server "GET /favicon.ico HTTP/1.1" 404 4198
+[2026-12-10 13:46:17,965] WARNING django.request Not Found: /
+[2026-12-10 13:46:17,975] WARNING django.request Forbidden: /
+[2026-12-10 13:46:32,225] WARNING django.request Not Found: /hajis/1/
+[2026-12-10 13:46:40,317] WARNING django.request Not Found: /
