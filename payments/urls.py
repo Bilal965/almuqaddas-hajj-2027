@@ -11,6 +11,8 @@ urlpatterns = [
     path('<int:pk>/reverse/', views.payment_reverse_view, name='reverse'),
     path('<int:pk>/receipt/', views.payment_receipt_view, name='receipt'),
     path('<int:pk>/receipt/pdf/', views.payment_receipt_pdf_view, name='receipt_pdf'),
+    path('<int:pk>/receipt/preview/', views.payment_receipt_preview_view, name='receipt_preview'),
+    path('<int:pk>/receipt/share-email/', views.payment_receipt_email_view, name='receipt_email'),
     path('<int:pk>/receipt/file/', views.payment_receipt_file_view, name='receipt_file'),
     path('<int:pk>/receipt/upload/', views.payment_receipt_upload_view, name='receipt_upload'),
 ]

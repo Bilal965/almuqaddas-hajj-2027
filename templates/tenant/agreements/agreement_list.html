@@ -1,0 +1,146 @@
+{% extends 'base.html' %}
+{% block title %}Model Agreements — {{ crm_company_name }}{% endblock %}
+{% block page_heading %}Model Agreements Management{% endblock %}
+
+{% block content %}
+<!-- KPI Strip -->
+<div class="row g-3 mb-4">
+  <div class="col-6 col-md-2"><div class="md3-card h-100"><div class="md3-card-body py-2 px-3">
+    <div class="text-muted small">Total</div><div class="h4 fw-bold mb-0 tabular-nums">{{ stats.total }}</div>
+  </div></div></div>
+  <div class="col-6 col-md-2"><div class="md3-card h-100"><div class="md3-card-body py-2 px-3">
+    <div class="text-muted small">Uploaded</div><div class="h4 fw-bold text-primary mb-0 tabular-nums">{{ stats.uploaded }}</div>
+  </div></div></div>
+  <div class="col-6 col-md-2"><div class="md3-card h-100"><div class="md3-card-body py-2 px-3">
+    <div class="text-muted small">Draft</div><div class="h4 fw-bold text-secondary mb-0 tabular-nums">{{ stats.draft }}</div>
+  </div></div></div>
+  <div class="col-6 col-md-2"><div class="md3-card h-100"><div class="md3-card-body py-2 px-3">
+    <div class="text-muted small">Shared</div><div class="h4 fw-bold text-success mb-0 tabular-nums">{{ stats.shared }}</div>
+  </div></div></div>
+  <div class="col-6 col-md-2"><div class="md3-card h-100"><div class="md3-card-body py-2 px-3">
+    <div class="text-muted small">Revised</div><div class="h4 fw-bold text-warning-emphasis mb-0 tabular-nums">{{ stats.revised }}</div>
+  </div></div></div>
+  <div class="col-6 col-md-2"><div class="md3-card h-100"><div class="md3-card-body py-2 px-3">
+    <div class="text-muted small">Archived</div><div class="h4 fw-bold text-danger mb-0 tabular-nums">{{ stats.archived }}</div>
+  </div></div></div>
+</div>
+
+<!-- Search & Filters Card -->
+<div class="md3-card mb-4">
+  <div class="md3-card-header flex-wrap gap-2">
+    <h2 class="md3-card-title">
+      <span class="material-symbols-outlined">description</span>
+      <span>Model Agreements</span>
+    </h2>
+    <div class="d-flex flex-wrap gap-2">
+      <a href="{% url 'agreements:email_history' %}" class="md3-btn md3-btn-sm md3-btn-outlined">
+        <span class="material-symbols-outlined" style="font-size: 17px;">mark_email_read</span>
+        <span>Email History</span>
+      </a>
+      <a href="{% url 'agreements:reports' %}" class="md3-btn md3-btn-sm md3-btn-outlined">
+        <span class="material-symbols-outlined" style="font-size: 17px;">assessment</span>
+        <span>Agreement Reports</span>
+      </a>
+      {% if request.user.can_manage_agreements %}
+      <a href="{% url 'agreements:upload' %}" class="md3-btn md3-btn-sm md3-btn-primary">
+        <span class="material-symbols-outlined" style="font-size: 18px;">upload_file</span>
+        <span>Upload Agreement PDF</span>
+      </a>
+      {% endif %}
+    </div>
+  </div>
+
+  <div class="md3-card-body border-bottom">
+    <form method="get" class="row g-2 align-items-end">
+      <div class="col-12 col-md-3">
+        <label class="md3-field-label">Search Haji / Reg No / Agreement No</label>
+        <input type="text" name="q" value="{{ filters.q }}" class="md3-input" placeholder="Name, HAJ-0001, AGR no...">
+      </div>
+      <div class="col-6 col-md-2">
+        <label class="md3-field-label">Status</label>
+        <select name="status" class="md3-select">
+          <option value="">All Statuses</option>
+          {% for code, label in status_choices %}
+          <option value="{{ code }}" {% if filters.status == code %}selected{% endif %}>{{ label }}</option>
+          {% endfor %}
+        </select>
+      </div>
+      <div class="col-6 col-md-2">
+        <label class="md3-field-label">Agreement Date From</label>
+        <input type="date" name="agreement_from" value="{{ filters.agreement_from }}" class="md3-input">
+      </div>
+      <div class="col-6 col-md-2">
+        <label class="md3-field-label">Agreement Date To</label>
+        <input type="date" name="agreement_to" value="{{ filters.agreement_to }}" class="md3-input">
+      </div>
+      <div class="col-6 col-md-2">
+        <label class="md3-field-label">Uploaded Date</label>
+        <input type="date" name="uploaded_from" value="{{ filters.uploaded_from }}" class="md3-input">
+      </div>
+      <div class="col-12 col-md-1 d-flex gap-1">
+        <button type="submit" class="md3-btn md3-btn-sm md3-btn-tonal w-100">Filter</button>
+      </div>
+    </form>
+  </div>
+
+  <div class="table-responsive">
+    <table class="table table-hover align-middle mb-0 small">
+      <thead class="table-light">
+        <tr>
+          <th>Agreement ID</th>
+          <th>Haji Name</th>
+          <th>Agreement Number</th>
+          <th>Agreement Date</th>
+          <th>Status</th>
+          <th>Uploaded Date</th>
+          <th class="text-end">Actions</th>
+        </tr>
+      </thead>
+      <tbody>
+        {% for agr in page_obj %}
+        <tr>
+          <td class="fw-bold tabular-nums">{{ agr.agreement_id }}</td>
+          <td>
+            <div class="fw-semibold">{{ agr.haji.display_name }}</div>
+            <div class="text-muted" style="font-size: 11px;">{{ agr.haji_registration_number }} · {{ agr.title }}</div>
+          </td>
+          <td class="tabular-nums">{{ agr.agreement_number }}</td>
+          <td class="tabular-nums">{{ agr.agreement_date|date:"d M Y" }}</td>
+          <td><span class="md3-badge {{ agr.status_badge_class }}">{{ agr.status }}</span></td>
+          <td class="tabular-nums">{{ agr.created_at|date:"d M Y" }}</td>
+          <td class="text-end">
+            <div class="d-inline-flex flex-wrap justify-content-end gap-1">
+              <a href="{% url 'agreements:detail' agr.pk %}" class="btn btn-sm btn-outline-secondary" title="View">View</a>
+              <a href="{% url 'agreements:preview' agr.pk %}" class="btn btn-sm btn-outline-primary" title="Preview PDF">Preview</a>
+              <a href="{% url 'agreements:file' agr.pk %}?download=1" class="btn btn-sm btn-outline-secondary" title="Download PDF">Download</a>
+              {% if request.user.can_manage_agreements %}
+              <a href="{% url 'agreements:edit' agr.pk %}" class="btn btn-sm btn-outline-secondary" title="Edit">Edit</a>
+              <a href="{% url 'agreements:replace_pdf' agr.pk %}" class="btn btn-sm btn-outline-warning" title="Replace PDF">Replace</a>
+              {% endif %}
+              {% if request.user.can_share_agreements %}
+              <a href="{% url 'agreements:share_email' agr.pk %}" class="btn btn-sm btn-outline-success" title="Share via Email">Email</a>
+              {% endif %}
+              {% if request.user.can_delete_agreements %}
+              <a href="{% url 'agreements:delete' agr.pk %}" class="btn btn-sm btn-outline-danger" title="Delete">Delete</a>
+              {% endif %}
+            </div>
+          </td>
+        </tr>
+        {% empty %}
+        <tr><td colspan="7" class="text-center py-4 text-muted">No Model Agreements match the current filters.</td></tr>
+        {% endfor %}
+      </tbody>
+    </table>
+  </div>
+
+  {% if page_obj.has_other_pages %}
+  <div class="md3-card-body border-top d-flex justify-content-between align-items-center">
+    <span class="small text-muted">Page {{ page_obj.number }} of {{ page_obj.paginator.num_pages }}</span>
+    <div class="btn-group btn-group-sm">
+      {% if page_obj.has_previous %}<a class="btn btn-outline-secondary" href="?page={{ page_obj.previous_page_number }}&q={{ filters.q }}&status={{ filters.status }}">Previous</a>{% endif %}
+      {% if page_obj.has_next %}<a class="btn btn-outline-secondary" href="?page={{ page_obj.next_page_number }}&q={{ filters.q }}&status={{ filters.status }}">Next</a>{% endif %}
+    </div>
+  </div>
+  {% endif %}
+</div>
+{% endblock %}

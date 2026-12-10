@@ -3872,3 +3872,466 @@ django.db.utils.OperationalError: no such column: accounts_companysettings.max_b
 [2026-12-03 19:20:54,416] WARNING django.request Forbidden: /
 [2026-12-03 19:21:06,429] WARNING django.request Not Found: /hajis/1/
 [2026-12-03 19:21:15,146] WARNING django.request Not Found: /
+[2026-12-10 13:00:13,597] WARNING django.request Forbidden (Permission denied): /agreements/1/delete/
+Traceback (most recent call last):
+  File "C:\Users\Admin\AppData\Roaming\Python\Python314\site-packages\django\core\handlers\exception.py", line 55, in inner
+    response = get_response(request)
+  File "C:\Users\Admin\AppData\Roaming\Python\Python314\site-packages\django\core\handlers\base.py", line 198, in _get_response
+    response = wrapped_callback(request, *callback_args, **callback_kwargs)
+  File "C:\Users\Admin\AppData\Roaming\Python\Python314\site-packages\django\contrib\auth\decorators.py", line 59, in _view_wrapper
+    return view_func(request, *args, **kwargs)
+  File "C:\Users\Admin\.gemini\antigravity\scratch\almuqaddas_crm\accounts\permissions.py", line 32, in _wrapped
+    raise PermissionDenied(message)
+django.core.exceptions.PermissionDenied: Only Company Admin or Manager can delete Model Agreements.
+[2026-12-10 13:00:13,645] WARNING django.request Forbidden (Permission denied): /agreements/upload/
+Traceback (most recent call last):
+  File "C:\Users\Admin\AppData\Roaming\Python\Python314\site-packages\django\core\handlers\exception.py", line 55, in inner
+    response = get_response(request)
+  File "C:\Users\Admin\AppData\Roaming\Python\Python314\site-packages\django\core\handlers\base.py", line 198, in _get_response
+    response = wrapped_callback(request, *callback_args, **callback_kwargs)
+  File "C:\Users\Admin\AppData\Roaming\Python\Python314\site-packages\django\contrib\auth\decorators.py", line 59, in _view_wrapper
+    return view_func(request, *args, **kwargs)
+  File "C:\Users\Admin\.gemini\antigravity\scratch\almuqaddas_crm\accounts\permissions.py", line 32, in _wrapped
+    raise PermissionDenied(message)
+django.core.exceptions.PermissionDenied: You do not have permission to upload Model Agreements.
+[2026-12-10 13:00:13,649] WARNING django.request Forbidden (Permission denied): /agreements/1/share-email/
+Traceback (most recent call last):
+  File "C:\Users\Admin\AppData\Roaming\Python\Python314\site-packages\django\core\handlers\exception.py", line 55, in inner
+    response = get_response(request)
+  File "C:\Users\Admin\AppData\Roaming\Python\Python314\site-packages\django\core\handlers\base.py", line 198, in _get_response
+    response = wrapped_callback(request, *callback_args, **callback_kwargs)
+  File "C:\Users\Admin\AppData\Roaming\Python\Python314\site-packages\django\contrib\auth\decorators.py", line 59, in _view_wrapper
+    return view_func(request, *args, **kwargs)
+  File "C:\Users\Admin\.gemini\antigravity\scratch\almuqaddas_crm\accounts\permissions.py", line 32, in _wrapped
+    raise PermissionDenied(message)
+django.core.exceptions.PermissionDenied: You do not have permission to share Model Agreements via Email.
+[2026-12-10 13:00:29,099] WARNING django.request Forbidden (Permission denied): /hajis/new/
+Traceback (most recent call last):
+  File "C:\Users\Admin\AppData\Roaming\Python\Python314\site-packages\django\core\handlers\exception.py", line 55, in inner
+    response = get_response(request)
+  File "C:\Users\Admin\AppData\Roaming\Python\Python314\site-packages\django\core\handlers\base.py", line 198, in _get_response
+    response = wrapped_callback(request, *callback_args, **callback_kwargs)
+  File "C:\Users\Admin\AppData\Roaming\Python\Python314\site-packages\django\contrib\auth\decorators.py", line 59, in _view_wrapper
+    return view_func(request, *args, **kwargs)
+  File "C:\Users\Admin\.gemini\antigravity\scratch\almuqaddas_crm\accounts\permissions.py", line 32, in _wrapped
+    raise PermissionDenied(message)
+django.core.exceptions.PermissionDenied: You do not have permission to register new Hajis.
+[2026-12-10 13:00:29,104] WARNING django.request Forbidden (Permission denied): /hajis/1/edit/
+Traceback (most recent call last):
+  File "C:\Users\Admin\AppData\Roaming\Python\Python314\site-packages\django\core\handlers\exception.py", line 55, in inner
+    response = get_response(request)
+  File "C:\Users\Admin\AppData\Roaming\Python\Python314\site-packages\django\core\handlers\base.py", line 198, in _get_response
+    response = wrapped_callback(request, *callback_args, **callback_kwargs)
+  File "C:\Users\Admin\AppData\Roaming\Python\Python314\site-packages\django\contrib\auth\decorators.py", line 59, in _view_wrapper
+    return view_func(request, *args, **kwargs)
+  File "C:\Users\Admin\.gemini\antigravity\scratch\almuqaddas_crm\accounts\permissions.py", line 32, in _wrapped
+    raise PermissionDenied(message)
+django.core.exceptions.PermissionDenied: You do not have permission to edit Haji profiles.
+[2026-12-10 13:01:07,212] WARNING django.request Forbidden (Permission denied): /hajis/1/delete/
+Traceback (most recent call last):
+  File "C:\Users\Admin\AppData\Roaming\Python\Python314\site-packages\django\core\handlers\exception.py", line 55, in inner
+    response = get_response(request)
+  File "C:\Users\Admin\AppData\Roaming\Python\Python314\site-packages\django\core\handlers\base.py", line 198, in _get_response
+    response = wrapped_callback(request, *callback_args, **callback_kwargs)
+  File "C:\Users\Admin\AppData\Roaming\Python\Python314\site-packages\django\contrib\auth\decorators.py", line 59, in _view_wrapper
+    return view_func(request, *args, **kwargs)
+  File "C:\Users\Admin\.gemini\antigravity\scratch\almuqaddas_crm\accounts\permissions.py", line 32, in _wrapped
+    raise PermissionDenied(message)
+django.core.exceptions.PermissionDenied: Only Super Admin or Manager can delete Haji records.
+[2026-12-10 13:01:25,174] WARNING django.request Forbidden (Permission denied): /hajis/1/checklist-update/
+Traceback (most recent call last):
+  File "C:\Users\Admin\AppData\Roaming\Python\Python314\site-packages\django\core\handlers\exception.py", line 55, in inner
+    response = get_response(request)
+  File "C:\Users\Admin\AppData\Roaming\Python\Python314\site-packages\django\core\handlers\base.py", line 198, in _get_response
+    response = wrapped_callback(request, *callback_args, **callback_kwargs)
+  File "C:\Users\Admin\AppData\Roaming\Python\Python314\site-packages\django\contrib\auth\decorators.py", line 59, in _view_wrapper
+    return view_func(request, *args, **kwargs)
+  File "C:\Users\Admin\.gemini\antigravity\scratch\almuqaddas_crm\accounts\permissions.py", line 32, in _wrapped
+    raise PermissionDenied(message)
+django.core.exceptions.PermissionDenied: You do not have permission to update verification checklist.
+[2026-12-10 13:01:41,444] WARNING django.request Forbidden (Permission denied): /accounts/users/
+Traceback (most recent call last):
+  File "C:\Users\Admin\AppData\Roaming\Python\Python314\site-packages\django\core\handlers\exception.py", line 55, in inner
+    response = get_response(request)
+  File "C:\Users\Admin\AppData\Roaming\Python\Python314\site-packages\django\core\handlers\base.py", line 198, in _get_response
+    response = wrapped_callback(request, *callback_args, **callback_kwargs)
+  File "C:\Users\Admin\AppData\Roaming\Python\Python314\site-packages\django\contrib\auth\decorators.py", line 59, in _view_wrapper
+    return view_func(request, *args, **kwargs)
+  File "C:\Users\Admin\.gemini\antigravity\scratch\almuqaddas_crm\accounts\permissions.py", line 32, in _wrapped
+    raise PermissionDenied(message)
+django.core.exceptions.PermissionDenied: Only Company Admin can manage users.
+[2026-12-10 13:01:41,450] WARNING django.request Forbidden (Permission denied): /audit/
+Traceback (most recent call last):
+  File "C:\Users\Admin\AppData\Roaming\Python\Python314\site-packages\django\core\handlers\exception.py", line 55, in inner
+    response = get_response(request)
+  File "C:\Users\Admin\AppData\Roaming\Python\Python314\site-packages\django\core\handlers\base.py", line 198, in _get_response
+    response = wrapped_callback(request, *callback_args, **callback_kwargs)
+  File "C:\Users\Admin\AppData\Roaming\Python\Python314\site-packages\django\contrib\auth\decorators.py", line 59, in _view_wrapper
+    return view_func(request, *args, **kwargs)
+  File "C:\Users\Admin\.gemini\antigravity\scratch\almuqaddas_crm\accounts\permissions.py", line 32, in _wrapped
+    raise PermissionDenied(message)
+django.core.exceptions.PermissionDenied: Only Super Admin can view audit logs.
+[2026-12-10 13:01:41,456] WARNING django.request Forbidden (Permission denied): /accounts/settings/
+Traceback (most recent call last):
+  File "C:\Users\Admin\AppData\Roaming\Python\Python314\site-packages\django\core\handlers\exception.py", line 55, in inner
+    response = get_response(request)
+  File "C:\Users\Admin\AppData\Roaming\Python\Python314\site-packages\django\core\handlers\base.py", line 198, in _get_response
+    response = wrapped_callback(request, *callback_args, **callback_kwargs)
+  File "C:\Users\Admin\AppData\Roaming\Python\Python314\site-packages\django\contrib\auth\decorators.py", line 59, in _view_wrapper
+    return view_func(request, *args, **kwargs)
+  File "C:\Users\Admin\.gemini\antigravity\scratch\almuqaddas_crm\accounts\permissions.py", line 32, in _wrapped
+    raise PermissionDenied(message)
+django.core.exceptions.PermissionDenied: Only Company Admin can manage company settings.
+[2026-12-10 13:01:41,472] WARNING django.request Forbidden (Permission denied): /accounts/users/
+Traceback (most recent call last):
+  File "C:\Users\Admin\AppData\Roaming\Python\Python314\site-packages\django\core\handlers\exception.py", line 55, in inner
+    response = get_response(request)
+  File "C:\Users\Admin\AppData\Roaming\Python\Python314\site-packages\django\core\handlers\base.py", line 198, in _get_response
+    response = wrapped_callback(request, *callback_args, **callback_kwargs)
+  File "C:\Users\Admin\AppData\Roaming\Python\Python314\site-packages\django\contrib\auth\decorators.py", line 59, in _view_wrapper
+    return view_func(request, *args, **kwargs)
+  File "C:\Users\Admin\.gemini\antigravity\scratch\almuqaddas_crm\accounts\permissions.py", line 32, in _wrapped
+    raise PermissionDenied(message)
+django.core.exceptions.PermissionDenied: Only Company Admin can manage users.
+[2026-12-10 13:01:41,476] WARNING django.request Forbidden (Permission denied): /audit/
+Traceback (most recent call last):
+  File "C:\Users\Admin\AppData\Roaming\Python\Python314\site-packages\django\core\handlers\exception.py", line 55, in inner
+    response = get_response(request)
+  File "C:\Users\Admin\AppData\Roaming\Python\Python314\site-packages\django\core\handlers\base.py", line 198, in _get_response
+    response = wrapped_callback(request, *callback_args, **callback_kwargs)
+  File "C:\Users\Admin\AppData\Roaming\Python\Python314\site-packages\django\contrib\auth\decorators.py", line 59, in _view_wrapper
+    return view_func(request, *args, **kwargs)
+  File "C:\Users\Admin\.gemini\antigravity\scratch\almuqaddas_crm\accounts\permissions.py", line 32, in _wrapped
+    raise PermissionDenied(message)
+django.core.exceptions.PermissionDenied: Only Super Admin can view audit logs.
+[2026-12-10 13:01:41,479] WARNING django.request Forbidden (Permission denied): /accounts/settings/
+Traceback (most recent call last):
+  File "C:\Users\Admin\AppData\Roaming\Python\Python314\site-packages\django\core\handlers\exception.py", line 55, in inner
+    response = get_response(request)
+  File "C:\Users\Admin\AppData\Roaming\Python\Python314\site-packages\django\core\handlers\base.py", line 198, in _get_response
+    response = wrapped_callback(request, *callback_args, **callback_kwargs)
+  File "C:\Users\Admin\AppData\Roaming\Python\Python314\site-packages\django\contrib\auth\decorators.py", line 59, in _view_wrapper
+    return view_func(request, *args, **kwargs)
+  File "C:\Users\Admin\.gemini\antigravity\scratch\almuqaddas_crm\accounts\permissions.py", line 32, in _wrapped
+    raise PermissionDenied(message)
+django.core.exceptions.PermissionDenied: Only Company Admin can manage company settings.
+[2026-12-10 13:01:41,496] WARNING django.request Forbidden (Permission denied): /accounts/users/
+Traceback (most recent call last):
+  File "C:\Users\Admin\AppData\Roaming\Python\Python314\site-packages\django\core\handlers\exception.py", line 55, in inner
+    response = get_response(request)
+  File "C:\Users\Admin\AppData\Roaming\Python\Python314\site-packages\django\core\handlers\base.py", line 198, in _get_response
+    response = wrapped_callback(request, *callback_args, **callback_kwargs)
+  File "C:\Users\Admin\AppData\Roaming\Python\Python314\site-packages\django\contrib\auth\decorators.py", line 59, in _view_wrapper
+    return view_func(request, *args, **kwargs)
+  File "C:\Users\Admin\.gemini\antigravity\scratch\almuqaddas_crm\accounts\permissions.py", line 32, in _wrapped
+    raise PermissionDenied(message)
+django.core.exceptions.PermissionDenied: Only Company Admin can manage users.
+[2026-12-10 13:01:41,499] WARNING django.request Forbidden (Permission denied): /audit/
+Traceback (most recent call last):
+  File "C:\Users\Admin\AppData\Roaming\Python\Python314\site-packages\django\core\handlers\exception.py", line 55, in inner
+    response = get_response(request)
+  File "C:\Users\Admin\AppData\Roaming\Python\Python314\site-packages\django\core\handlers\base.py", line 198, in _get_response
+    response = wrapped_callback(request, *callback_args, **callback_kwargs)
+  File "C:\Users\Admin\AppData\Roaming\Python\Python314\site-packages\django\contrib\auth\decorators.py", line 59, in _view_wrapper
+    return view_func(request, *args, **kwargs)
+  File "C:\Users\Admin\.gemini\antigravity\scratch\almuqaddas_crm\accounts\permissions.py", line 32, in _wrapped
+    raise PermissionDenied(message)
+django.core.exceptions.PermissionDenied: Only Super Admin can view audit logs.
+[2026-12-10 13:01:41,502] WARNING django.request Forbidden (Permission denied): /accounts/settings/
+Traceback (most recent call last):
+  File "C:\Users\Admin\AppData\Roaming\Python\Python314\site-packages\django\core\handlers\exception.py", line 55, in inner
+    response = get_response(request)
+  File "C:\Users\Admin\AppData\Roaming\Python\Python314\site-packages\django\core\handlers\base.py", line 198, in _get_response
+    response = wrapped_callback(request, *callback_args, **callback_kwargs)
+  File "C:\Users\Admin\AppData\Roaming\Python\Python314\site-packages\django\contrib\auth\decorators.py", line 59, in _view_wrapper
+    return view_func(request, *args, **kwargs)
+  File "C:\Users\Admin\.gemini\antigravity\scratch\almuqaddas_crm\accounts\permissions.py", line 32, in _wrapped
+    raise PermissionDenied(message)
+django.core.exceptions.PermissionDenied: Only Company Admin can manage company settings.
+[2026-12-10 13:01:41,519] WARNING django.request Forbidden (Permission denied): /accounts/users/
+Traceback (most recent call last):
+  File "C:\Users\Admin\AppData\Roaming\Python\Python314\site-packages\django\core\handlers\exception.py", line 55, in inner
+    response = get_response(request)
+  File "C:\Users\Admin\AppData\Roaming\Python\Python314\site-packages\django\core\handlers\base.py", line 198, in _get_response
+    response = wrapped_callback(request, *callback_args, **callback_kwargs)
+  File "C:\Users\Admin\AppData\Roaming\Python\Python314\site-packages\django\contrib\auth\decorators.py", line 59, in _view_wrapper
+    return view_func(request, *args, **kwargs)
+  File "C:\Users\Admin\.gemini\antigravity\scratch\almuqaddas_crm\accounts\permissions.py", line 32, in _wrapped
+    raise PermissionDenied(message)
+django.core.exceptions.PermissionDenied: Only Company Admin can manage users.
+[2026-12-10 13:01:41,522] WARNING django.request Forbidden (Permission denied): /audit/
+Traceback (most recent call last):
+  File "C:\Users\Admin\AppData\Roaming\Python\Python314\site-packages\django\core\handlers\exception.py", line 55, in inner
+    response = get_response(request)
+  File "C:\Users\Admin\AppData\Roaming\Python\Python314\site-packages\django\core\handlers\base.py", line 198, in _get_response
+    response = wrapped_callback(request, *callback_args, **callback_kwargs)
+  File "C:\Users\Admin\AppData\Roaming\Python\Python314\site-packages\django\contrib\auth\decorators.py", line 59, in _view_wrapper
+    return view_func(request, *args, **kwargs)
+  File "C:\Users\Admin\.gemini\antigravity\scratch\almuqaddas_crm\accounts\permissions.py", line 32, in _wrapped
+    raise PermissionDenied(message)
+django.core.exceptions.PermissionDenied: Only Super Admin can view audit logs.
+[2026-12-10 13:01:41,526] WARNING django.request Forbidden (Permission denied): /accounts/settings/
+Traceback (most recent call last):
+  File "C:\Users\Admin\AppData\Roaming\Python\Python314\site-packages\django\core\handlers\exception.py", line 55, in inner
+    response = get_response(request)
+  File "C:\Users\Admin\AppData\Roaming\Python\Python314\site-packages\django\core\handlers\base.py", line 198, in _get_response
+    response = wrapped_callback(request, *callback_args, **callback_kwargs)
+  File "C:\Users\Admin\AppData\Roaming\Python\Python314\site-packages\django\contrib\auth\decorators.py", line 59, in _view_wrapper
+    return view_func(request, *args, **kwargs)
+  File "C:\Users\Admin\.gemini\antigravity\scratch\almuqaddas_crm\accounts\permissions.py", line 32, in _wrapped
+    raise PermissionDenied(message)
+django.core.exceptions.PermissionDenied: Only Company Admin can manage company settings.
+[2026-12-10 13:01:41,545] WARNING django.request Forbidden (Permission denied): /accounts/users/
+Traceback (most recent call last):
+  File "C:\Users\Admin\AppData\Roaming\Python\Python314\site-packages\django\core\handlers\exception.py", line 55, in inner
+    response = get_response(request)
+  File "C:\Users\Admin\AppData\Roaming\Python\Python314\site-packages\django\core\handlers\base.py", line 198, in _get_response
+    response = wrapped_callback(request, *callback_args, **callback_kwargs)
+  File "C:\Users\Admin\AppData\Roaming\Python\Python314\site-packages\django\contrib\auth\decorators.py", line 59, in _view_wrapper
+    return view_func(request, *args, **kwargs)
+  File "C:\Users\Admin\.gemini\antigravity\scratch\almuqaddas_crm\accounts\permissions.py", line 32, in _wrapped
+    raise PermissionDenied(message)
+django.core.exceptions.PermissionDenied: Only Company Admin can manage users.
+[2026-12-10 13:01:41,551] WARNING django.request Forbidden (Permission denied): /audit/
+Traceback (most recent call last):
+  File "C:\Users\Admin\AppData\Roaming\Python\Python314\site-packages\django\core\handlers\exception.py", line 55, in inner
+    response = get_response(request)
+  File "C:\Users\Admin\AppData\Roaming\Python\Python314\site-packages\django\core\handlers\base.py", line 198, in _get_response
+    response = wrapped_callback(request, *callback_args, **callback_kwargs)
+  File "C:\Users\Admin\AppData\Roaming\Python\Python314\site-packages\django\contrib\auth\decorators.py", line 59, in _view_wrapper
+    return view_func(request, *args, **kwargs)
+  File "C:\Users\Admin\.gemini\antigravity\scratch\almuqaddas_crm\accounts\permissions.py", line 32, in _wrapped
+    raise PermissionDenied(message)
+django.core.exceptions.PermissionDenied: Only Super Admin can view audit logs.
+[2026-12-10 13:01:41,554] WARNING django.request Forbidden (Permission denied): /accounts/settings/
+Traceback (most recent call last):
+  File "C:\Users\Admin\AppData\Roaming\Python\Python314\site-packages\django\core\handlers\exception.py", line 55, in inner
+    response = get_response(request)
+  File "C:\Users\Admin\AppData\Roaming\Python\Python314\site-packages\django\core\handlers\base.py", line 198, in _get_response
+    response = wrapped_callback(request, *callback_args, **callback_kwargs)
+  File "C:\Users\Admin\AppData\Roaming\Python\Python314\site-packages\django\contrib\auth\decorators.py", line 59, in _view_wrapper
+    return view_func(request, *args, **kwargs)
+  File "C:\Users\Admin\.gemini\antigravity\scratch\almuqaddas_crm\accounts\permissions.py", line 32, in _wrapped
+    raise PermissionDenied(message)
+django.core.exceptions.PermissionDenied: Only Company Admin can manage company settings.
+[2026-12-10 13:02:11,385] WARNING django.request Forbidden (Permission denied): /agents/add/
+Traceback (most recent call last):
+  File "C:\Users\Admin\AppData\Roaming\Python\Python314\site-packages\django\core\handlers\exception.py", line 55, in inner
+    response = get_response(request)
+  File "C:\Users\Admin\AppData\Roaming\Python\Python314\site-packages\django\core\handlers\base.py", line 198, in _get_response
+    response = wrapped_callback(request, *callback_args, **callback_kwargs)
+  File "C:\Users\Admin\AppData\Roaming\Python\Python314\site-packages\django\contrib\auth\decorators.py", line 59, in _view_wrapper
+    return view_func(request, *args, **kwargs)
+  File "C:\Users\Admin\.gemini\antigravity\scratch\almuqaddas_crm\accounts\permissions.py", line 32, in _wrapped
+    raise PermissionDenied(message)
+django.core.exceptions.PermissionDenied: You do not have permission to add agents.
+[2026-12-10 13:02:11,402] WARNING django.request Forbidden (Permission denied): /agents/add/
+Traceback (most recent call last):
+  File "C:\Users\Admin\AppData\Roaming\Python\Python314\site-packages\django\core\handlers\exception.py", line 55, in inner
+    response = get_response(request)
+  File "C:\Users\Admin\AppData\Roaming\Python\Python314\site-packages\django\core\handlers\base.py", line 198, in _get_response
+    response = wrapped_callback(request, *callback_args, **callback_kwargs)
+  File "C:\Users\Admin\AppData\Roaming\Python\Python314\site-packages\django\contrib\auth\decorators.py", line 59, in _view_wrapper
+    return view_func(request, *args, **kwargs)
+  File "C:\Users\Admin\.gemini\antigravity\scratch\almuqaddas_crm\accounts\permissions.py", line 32, in _wrapped
+    raise PermissionDenied(message)
+django.core.exceptions.PermissionDenied: You do not have permission to add agents.
+[2026-12-10 13:02:21,043] WARNING django.request Not Found: /agents/1/
+[2026-12-10 13:02:21,047] WARNING django.request Not Found: /agents/api/1/
+[2026-12-10 13:02:37,484] WARNING django.request Forbidden (Permission denied): /agreements/1/delete/
+Traceback (most recent call last):
+  File "C:\Users\Admin\AppData\Roaming\Python\Python314\site-packages\django\core\handlers\exception.py", line 55, in inner
+    response = get_response(request)
+  File "C:\Users\Admin\AppData\Roaming\Python\Python314\site-packages\django\core\handlers\base.py", line 198, in _get_response
+    response = wrapped_callback(request, *callback_args, **callback_kwargs)
+  File "C:\Users\Admin\AppData\Roaming\Python\Python314\site-packages\django\contrib\auth\decorators.py", line 59, in _view_wrapper
+    return view_func(request, *args, **kwargs)
+  File "C:\Users\Admin\.gemini\antigravity\scratch\almuqaddas_crm\accounts\permissions.py", line 32, in _wrapped
+    raise PermissionDenied(message)
+django.core.exceptions.PermissionDenied: Only Company Admin or Manager can delete Model Agreements.
+[2026-12-10 13:02:37,502] WARNING django.request Forbidden (Permission denied): /agreements/upload/
+Traceback (most recent call last):
+  File "C:\Users\Admin\AppData\Roaming\Python\Python314\site-packages\django\core\handlers\exception.py", line 55, in inner
+    response = get_response(request)
+  File "C:\Users\Admin\AppData\Roaming\Python\Python314\site-packages\django\core\handlers\base.py", line 198, in _get_response
+    response = wrapped_callback(request, *callback_args, **callback_kwargs)
+  File "C:\Users\Admin\AppData\Roaming\Python\Python314\site-packages\django\contrib\auth\decorators.py", line 59, in _view_wrapper
+    return view_func(request, *args, **kwargs)
+  File "C:\Users\Admin\.gemini\antigravity\scratch\almuqaddas_crm\accounts\permissions.py", line 32, in _wrapped
+    raise PermissionDenied(message)
+django.core.exceptions.PermissionDenied: You do not have permission to upload Model Agreements.
+[2026-12-10 13:02:37,505] WARNING django.request Forbidden (Permission denied): /agreements/1/share-email/
+Traceback (most recent call last):
+  File "C:\Users\Admin\AppData\Roaming\Python\Python314\site-packages\django\core\handlers\exception.py", line 55, in inner
+    response = get_response(request)
+  File "C:\Users\Admin\AppData\Roaming\Python\Python314\site-packages\django\core\handlers\base.py", line 198, in _get_response
+    response = wrapped_callback(request, *callback_args, **callback_kwargs)
+  File "C:\Users\Admin\AppData\Roaming\Python\Python314\site-packages\django\contrib\auth\decorators.py", line 59, in _view_wrapper
+    return view_func(request, *args, **kwargs)
+  File "C:\Users\Admin\.gemini\antigravity\scratch\almuqaddas_crm\accounts\permissions.py", line 32, in _wrapped
+    raise PermissionDenied(message)
+django.core.exceptions.PermissionDenied: You do not have permission to share Model Agreements via Email.
+[2026-12-10 13:03:18,930] WARNING django.request Forbidden (Permission denied): /hajis/import/
+Traceback (most recent call last):
+  File "C:\Users\Admin\AppData\Roaming\Python\Python314\site-packages\django\core\handlers\exception.py", line 55, in inner
+    response = get_response(request)
+  File "C:\Users\Admin\AppData\Roaming\Python\Python314\site-packages\django\core\handlers\base.py", line 198, in _get_response
+    response = wrapped_callback(request, *callback_args, **callback_kwargs)
+  File "C:\Users\Admin\AppData\Roaming\Python\Python314\site-packages\django\contrib\auth\decorators.py", line 59, in _view_wrapper
+    return view_func(request, *args, **kwargs)
+  File "C:\Users\Admin\.gemini\antigravity\scratch\almuqaddas_crm\bulk_imports\views.py", line 39, in import_upload_view
+    _require_bulk_import_perm(request)
+    ~~~~~~~~~~~~~~~~~~~~~~~~~^^^^^^^^^
+  File "C:\Users\Admin\.gemini\antigravity\scratch\almuqaddas_crm\bulk_imports\views.py", line 34, in _require_bulk_import_perm
+    raise PermissionDenied('You do not have permission to access Bulk Haji Imports.')
+django.core.exceptions.PermissionDenied: You do not have permission to access Bulk Haji Imports.
+[2026-12-10 13:03:18,943] WARNING django.request Forbidden (Permission denied): /hajis/import/history/
+Traceback (most recent call last):
+  File "C:\Users\Admin\AppData\Roaming\Python\Python314\site-packages\django\core\handlers\exception.py", line 55, in inner
+    response = get_response(request)
+  File "C:\Users\Admin\AppData\Roaming\Python\Python314\site-packages\django\core\handlers\base.py", line 198, in _get_response
+    response = wrapped_callback(request, *callback_args, **callback_kwargs)
+  File "C:\Users\Admin\AppData\Roaming\Python\Python314\site-packages\django\contrib\auth\decorators.py", line 59, in _view_wrapper
+    return view_func(request, *args, **kwargs)
+  File "C:\Users\Admin\.gemini\antigravity\scratch\almuqaddas_crm\bulk_imports\views.py", line 327, in import_history_view
+    _require_bulk_import_perm(request)
+    ~~~~~~~~~~~~~~~~~~~~~~~~~^^^^^^^^^
+  File "C:\Users\Admin\.gemini\antigravity\scratch\almuqaddas_crm\bulk_imports\views.py", line 34, in _require_bulk_import_perm
+    raise PermissionDenied('You do not have permission to access Bulk Haji Imports.')
+django.core.exceptions.PermissionDenied: You do not have permission to access Bulk Haji Imports.
+[2026-12-10 13:03:18,947] WARNING django.request Forbidden (Permission denied): /hajis/import/template/xlsx/
+Traceback (most recent call last):
+  File "C:\Users\Admin\AppData\Roaming\Python\Python314\site-packages\django\core\handlers\exception.py", line 55, in inner
+    response = get_response(request)
+  File "C:\Users\Admin\AppData\Roaming\Python\Python314\site-packages\django\core\handlers\base.py", line 198, in _get_response
+    response = wrapped_callback(request, *callback_args, **callback_kwargs)
+  File "C:\Users\Admin\AppData\Roaming\Python\Python314\site-packages\django\contrib\auth\decorators.py", line 59, in _view_wrapper
+    return view_func(request, *args, **kwargs)
+  File "C:\Users\Admin\.gemini\antigravity\scratch\almuqaddas_crm\bulk_imports\views.py", line 136, in download_sample_xlsx_view
+    _require_bulk_import_perm(request)
+    ~~~~~~~~~~~~~~~~~~~~~~~~~^^^^^^^^^
+  File "C:\Users\Admin\.gemini\antigravity\scratch\almuqaddas_crm\bulk_imports\views.py", line 34, in _require_bulk_import_perm
+    raise PermissionDenied('You do not have permission to access Bulk Haji Imports.')
+django.core.exceptions.PermissionDenied: You do not have permission to access Bulk Haji Imports.
+[2026-12-10 13:03:29,811] WARNING django.request Forbidden (Permission denied): /documents/file/1/
+Traceback (most recent call last):
+  File "C:\Users\Admin\AppData\Roaming\Python\Python314\site-packages\django\core\handlers\exception.py", line 55, in inner
+    response = get_response(request)
+  File "C:\Users\Admin\AppData\Roaming\Python\Python314\site-packages\django\core\handlers\base.py", line 198, in _get_response
+    response = wrapped_callback(request, *callback_args, **callback_kwargs)
+  File "C:\Users\Admin\AppData\Roaming\Python\Python314\site-packages\django\contrib\auth\decorators.py", line 59, in _view_wrapper
+    return view_func(request, *args, **kwargs)
+  File "C:\Users\Admin\.gemini\antigravity\scratch\almuqaddas_crm\documents\views.py", line 110, in serve_document_view
+    raise PermissionDenied('You are not authorized to access this sensitive document.')
+django.core.exceptions.PermissionDenied: You are not authorized to access this sensitive document.
+[2026-12-10 13:03:29,825] WARNING django.request Forbidden: /documents/ocr/upload/
+[2026-12-10 13:03:36,031] WARNING crm OCR failed for doc_id=1 type=PASSPORT_FRONT: No readable text could be detected in the uploaded document.
+[2026-12-10 13:03:40,666] WARNING django.request Not Found: /documents/ocr/1/status/
+[2026-12-10 13:03:40,671] WARNING django.request Not Found: /documents/file/1/
+[2026-12-10 13:03:48,058] INFO crm OCR completed for doc_id=1 type=PASSPORT_FRONT provider=rapidocr fields_count=11
+[2026-12-10 13:03:50,010] INFO crm OCR completed for doc_id=2 type=PASSPORT_BACK provider=rapidocr fields_count=2
+[2026-12-10 13:03:52,486] INFO crm OCR completed for doc_id=3 type=PAN_CARD provider=rapidocr fields_count=5
+[2026-12-10 13:03:53,838] INFO crm OCR completed for doc_id=4 type=AADHAAR_FRONT provider=rapidocr fields_count=6
+[2026-12-10 13:03:55,296] INFO crm OCR completed for doc_id=5 type=AADHAAR_BACK provider=rapidocr fields_count=9
+[2026-12-10 13:03:56,656] INFO crm OCR completed for doc_id=1 type=PASSPORT_FRONT provider=rapidocr fields_count=11
+[2026-12-10 13:03:58,459] INFO crm OCR completed for doc_id=6 type=PAN_CARD provider=rapidocr fields_count=5
+[2026-12-10 13:04:23,811] WARNING django.request Forbidden (Permission denied): /hajis/new/
+Traceback (most recent call last):
+  File "C:\Users\Admin\AppData\Roaming\Python\Python314\site-packages\django\core\handlers\exception.py", line 55, in inner
+    response = get_response(request)
+  File "C:\Users\Admin\AppData\Roaming\Python\Python314\site-packages\django\core\handlers\base.py", line 198, in _get_response
+    response = wrapped_callback(request, *callback_args, **callback_kwargs)
+  File "C:\Users\Admin\AppData\Roaming\Python\Python314\site-packages\django\contrib\auth\decorators.py", line 59, in _view_wrapper
+    return view_func(request, *args, **kwargs)
+  File "C:\Users\Admin\.gemini\antigravity\scratch\almuqaddas_crm\accounts\permissions.py", line 32, in _wrapped
+    raise PermissionDenied(message)
+django.core.exceptions.PermissionDenied: You do not have permission to register new Hajis.
+[2026-12-10 13:04:23,815] WARNING django.request Forbidden (Permission denied): /hajis/1/edit/
+Traceback (most recent call last):
+  File "C:\Users\Admin\AppData\Roaming\Python\Python314\site-packages\django\core\handlers\exception.py", line 55, in inner
+    response = get_response(request)
+  File "C:\Users\Admin\AppData\Roaming\Python\Python314\site-packages\django\core\handlers\base.py", line 198, in _get_response
+    response = wrapped_callback(request, *callback_args, **callback_kwargs)
+  File "C:\Users\Admin\AppData\Roaming\Python\Python314\site-packages\django\contrib\auth\decorators.py", line 59, in _view_wrapper
+    return view_func(request, *args, **kwargs)
+  File "C:\Users\Admin\.gemini\antigravity\scratch\almuqaddas_crm\accounts\permissions.py", line 32, in _wrapped
+    raise PermissionDenied(message)
+django.core.exceptions.PermissionDenied: You do not have permission to edit Haji profiles.
+[2026-12-10 13:05:34,454] WARNING django.request Forbidden (Permission denied): /hajis/1/delete/
+Traceback (most recent call last):
+  File "C:\Users\Admin\AppData\Roaming\Python\Python314\site-packages\django\core\handlers\exception.py", line 55, in inner
+    response = get_response(request)
+  File "C:\Users\Admin\AppData\Roaming\Python\Python314\site-packages\django\core\handlers\base.py", line 198, in _get_response
+    response = wrapped_callback(request, *callback_args, **callback_kwargs)
+  File "C:\Users\Admin\AppData\Roaming\Python\Python314\site-packages\django\contrib\auth\decorators.py", line 59, in _view_wrapper
+    return view_func(request, *args, **kwargs)
+  File "C:\Users\Admin\.gemini\antigravity\scratch\almuqaddas_crm\accounts\permissions.py", line 32, in _wrapped
+    raise PermissionDenied(message)
+django.core.exceptions.PermissionDenied: Only Super Admin or Manager can delete Haji records.
+[2026-12-10 13:05:51,467] WARNING django.request Forbidden (Permission denied): /hajis/1/checklist-update/
+Traceback (most recent call last):
+  File "C:\Users\Admin\AppData\Roaming\Python\Python314\site-packages\django\core\handlers\exception.py", line 55, in inner
+    response = get_response(request)
+  File "C:\Users\Admin\AppData\Roaming\Python\Python314\site-packages\django\core\handlers\base.py", line 198, in _get_response
+    response = wrapped_callback(request, *callback_args, **callback_kwargs)
+  File "C:\Users\Admin\AppData\Roaming\Python\Python314\site-packages\django\contrib\auth\decorators.py", line 59, in _view_wrapper
+    return view_func(request, *args, **kwargs)
+  File "C:\Users\Admin\.gemini\antigravity\scratch\almuqaddas_crm\accounts\permissions.py", line 32, in _wrapped
+    raise PermissionDenied(message)
+django.core.exceptions.PermissionDenied: You do not have permission to update verification checklist.
+[2026-12-10 13:05:56,324] WARNING django.request Forbidden (Permission denied): /payments/add/
+Traceback (most recent call last):
+  File "C:\Users\Admin\AppData\Roaming\Python\Python314\site-packages\django\core\handlers\exception.py", line 55, in inner
+    response = get_response(request)
+  File "C:\Users\Admin\AppData\Roaming\Python\Python314\site-packages\django\core\handlers\base.py", line 198, in _get_response
+    response = wrapped_callback(request, *callback_args, **callback_kwargs)
+  File "C:\Users\Admin\AppData\Roaming\Python\Python314\site-packages\django\contrib\auth\decorators.py", line 59, in _view_wrapper
+    return view_func(request, *args, **kwargs)
+  File "C:\Users\Admin\.gemini\antigravity\scratch\almuqaddas_crm\accounts\permissions.py", line 32, in _wrapped
+    raise PermissionDenied(message)
+django.core.exceptions.PermissionDenied: You do not have permission to record payments.
+[2026-12-10 13:05:56,329] WARNING django.request Forbidden (Permission denied): /payments/1/edit/
+Traceback (most recent call last):
+  File "C:\Users\Admin\AppData\Roaming\Python\Python314\site-packages\django\core\handlers\exception.py", line 55, in inner
+    response = get_response(request)
+  File "C:\Users\Admin\AppData\Roaming\Python\Python314\site-packages\django\core\handlers\base.py", line 198, in _get_response
+    response = wrapped_callback(request, *callback_args, **callback_kwargs)
+  File "C:\Users\Admin\AppData\Roaming\Python\Python314\site-packages\django\contrib\auth\decorators.py", line 59, in _view_wrapper
+    return view_func(request, *args, **kwargs)
+  File "C:\Users\Admin\.gemini\antigravity\scratch\almuqaddas_crm\accounts\permissions.py", line 32, in _wrapped
+    raise PermissionDenied(message)
+django.core.exceptions.PermissionDenied: You do not have permission to edit payments.
+[2026-12-10 13:05:56,334] WARNING django.request Forbidden (Permission denied): /payments/1/reverse/
+Traceback (most recent call last):
+  File "C:\Users\Admin\AppData\Roaming\Python\Python314\site-packages\django\core\handlers\exception.py", line 55, in inner
+    response = get_response(request)
+  File "C:\Users\Admin\AppData\Roaming\Python\Python314\site-packages\django\core\handlers\base.py", line 198, in _get_response
+    response = wrapped_callback(request, *callback_args, **callback_kwargs)
+  File "C:\Users\Admin\AppData\Roaming\Python\Python314\site-packages\django\contrib\auth\decorators.py", line 59, in _view_wrapper
+    return view_func(request, *args, **kwargs)
+  File "C:\Users\Admin\.gemini\antigravity\scratch\almuqaddas_crm\accounts\permissions.py", line 32, in _wrapped
+    raise PermissionDenied(message)
+django.core.exceptions.PermissionDenied: You do not have permission to reverse transactions.
+[2026-12-10 13:06:13,309] WARNING django.request Not Found: /
+[2026-12-10 13:06:13,321] WARNING django.request Forbidden: /
+[2026-12-10 13:06:31,969] WARNING django.request Not Found: /hajis/1/
+[2026-12-10 13:06:44,681] WARNING django.request Not Found: /
+[2026-12-10 13:07:13,304] WARNING django.request Forbidden (Permission denied): /reports/
+Traceback (most recent call last):
+  File "C:\Users\Admin\AppData\Roaming\Python\Python314\site-packages\django\core\handlers\exception.py", line 55, in inner
+    response = get_response(request)
+  File "C:\Users\Admin\AppData\Roaming\Python\Python314\site-packages\django\core\handlers\base.py", line 198, in _get_response
+    response = wrapped_callback(request, *callback_args, **callback_kwargs)
+  File "C:\Users\Admin\AppData\Roaming\Python\Python314\site-packages\django\contrib\auth\decorators.py", line 59, in _view_wrapper
+    return view_func(request, *args, **kwargs)
+  File "C:\Users\Admin\.gemini\antigravity\scratch\almuqaddas_crm\accounts\permissions.py", line 32, in _wrapped
+    raise PermissionDenied(message)
+django.core.exceptions.PermissionDenied: You do not have permission to view financial reports.
+[2026-12-10 13:10:01,297] WARNING django.request Not Found: /favicon.ico
+[2026-12-10 13:10:01,297] WARNING django.server "GET /favicon.ico HTTP/1.1" 404 4198
+[2026-12-10 13:10:21,883] WARNING django.request Not Found: /favicon.ico
+[2026-12-10 13:10:21,883] WARNING django.server "GET /favicon.ico HTTP/1.1" 404 4198
+[2026-12-10 13:10:38,793] WARNING django.request Not Found: /favicon.ico
+[2026-12-10 13:10:38,794] WARNING django.server "GET /favicon.ico HTTP/1.1" 404 4198
+[2026-12-10 13:10:46,279] WARNING django.request Not Found: /favicon.ico
+[2026-12-10 13:10:46,280] WARNING django.server "GET /favicon.ico HTTP/1.1" 404 4198

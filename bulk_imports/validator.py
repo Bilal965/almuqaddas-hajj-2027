@@ -4,6 +4,7 @@ from decimal import Decimal, InvalidOperation
 from typing import Dict, List, Tuple
 
 from django.core.exceptions import ValidationError
+from django.core.validators import validate_email
 from django.utils import timezone
 
 from accounts.models import CompanySettings
@@ -328,6 +329,15 @@ def revalidate_batch(batch: BulkImportBatch) -> BulkImportBatch:
             except ValidationError as exc:
                 errors.append(f'Alternate Mobile: {exc.message}')
 
+        email_raw = extract(raw, 'email')
+        clean_email = ''
+        if email_raw:
+            try:
+                validate_email(email_raw)
+                clean_email = email_raw.lower()
+            except ValidationError:
+                errors.append(f'Invalid email address "{email_raw}".')
+
         # 2. Mandatory Contact Number & Duplicate Check
         contact_raw = extract(raw, 'contact_number')
         norm_contact = ''
@@ -384,13 +394,11 @@ def revalidate_batch(batch: BulkImportBatch) -> BulkImportBatch:
             warnings.append('Passport expiry date is already in the past.')
             needs_review = True
 
-        # 4. Mandatory PAN Number & Duplicate Check
+        # 4. Optional PAN Number & Duplicate Check (when provided)
         pan_raw = extract(raw, 'pan_number')
         norm_pan = ''
         pan_hash = ''
-        if not pan_raw:
-            errors.append('PAN Number is required.')
-        else:
+        if pan_raw:
             try:
                 norm_pan = normalize_pan(pan_raw)
                 pan_hash = compute_sensitive_hash(norm_pan)
@@ -411,13 +419,11 @@ def revalidate_batch(batch: BulkImportBatch) -> BulkImportBatch:
         if extract(raw, 'pan_dob') and not pan_dob:
             errors.append('Invalid PAN Date of Birth format.')
 
-        # 5. Mandatory Aadhaar Number & Duplicate Check
+        # 5. Optional Aadhaar Number & Duplicate Check (when provided)
         aadhaar_raw = extract(raw, 'aadhaar_number')
         norm_aadhaar = ''
         aadhaar_hash = ''
-        if not aadhaar_raw:
-            errors.append('Aadhaar Number is required.')
-        else:
+        if aadhaar_raw:
             try:
                 norm_aadhaar = normalize_aadhaar(aadhaar_raw)
                 aadhaar_hash = compute_sensitive_hash(norm_aadhaar)
@@ -451,16 +457,13 @@ def revalidate_batch(batch: BulkImportBatch) -> BulkImportBatch:
             except ValidationError as exc:
                 errors.append(exc.message)
 
-        # 7. Mandatory Agent & Package Validation
+        # 7. Optional Agent & Mandatory Package Validation
         agent_raw = extract(raw, 'agent')
         agent_phone_raw = extract(raw, 'agent_contact')
         agent_obj, _ = _match_agent(agent_raw, agent_phone_raw, batch, agent_lookups)
-        if not agent_obj:
-            if not agent_raw:
-                errors.append('Assigned Agent is mandatory. Select a Default Agent or map an Agent column.')
-            else:
-                needs_review = True
-                warnings.append(f'Agent "{agent_raw}" does not match any active Agent in CRM. Map or confirm an active Agent.')
+        if not agent_obj and agent_raw:
+            needs_review = True
+            warnings.append(f'Agent "{agent_raw}" does not match any active Agent in CRM. Map or confirm an active Agent, or clear to leave unassigned.')
 
         pkg_raw = extract(raw, 'package_name')
         pkg_obj, pkg_overridden = _match_package(pkg_raw, batch, package_lookups)
@@ -543,6 +546,7 @@ def revalidate_batch(batch: BulkImportBatch) -> BulkImportBatch:
             'nationality': nationality,
             'contact_number': norm_contact,
             'emergency_contact_number': alt_phone,
+            'email': clean_email,
             'house_number': extract(raw, 'address_house_no'),
             'floor_number': extract(raw, 'address_floor_no'),
             'street_building': extract(raw, 'address_street_building'),

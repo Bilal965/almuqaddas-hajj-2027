@@ -89,6 +89,20 @@
         <span class="material-symbols-outlined">inventory_2</span>
         <span>Packages</span>
       </a>
+      <a href="{% url 'agreements:list' %}" class="crm-nav-link {% if active_nav == 'agreements' %}active{% endif %}">
+        <span class="material-symbols-outlined">description</span>
+        <span>Model Agreements</span>
+      </a>
+      <a href="{% url 'agreements:email_history' %}" class="crm-nav-link {% if active_nav == 'agreement_emails' %}active{% endif %}">
+        <span class="material-symbols-outlined">mark_email_read</span>
+        <span>Agreement Email Logs</span>
+      </a>
+      {% if request.user.can_view_reports or request.user.can_view_agreements %}
+      <a href="{% url 'agreements:reports' %}" class="crm-nav-link {% if active_nav == 'agreement_reports' %}active{% endif %}">
+        <span class="material-symbols-outlined">assessment</span>
+        <span>Agreement Reports</span>
+      </a>
+      {% endif %}
 
       <div class="crm-nav-section-label">Accounts &amp; Finance</div>
       <a href="{% url 'payments:register' %}" class="crm-nav-link {% if active_nav == 'payments' %}active{% endif %}">

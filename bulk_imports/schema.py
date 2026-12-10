@@ -226,7 +226,7 @@ IMPORT_FIELD_DEFS: List[ImportFieldDef] = [
         key='pan_number',
         label='PAN Number',
         section='PAN Details',
-        required=True,
+        required=False,
         aliases=('pan', 'pan no', 'pan number', 'pan_number', 'pan card', 'pan card no'),
     ),
     ImportFieldDef(
@@ -265,7 +265,7 @@ IMPORT_FIELD_DEFS: List[ImportFieldDef] = [
         key='aadhaar_number',
         label='Aadhaar Number',
         section='Aadhaar Details',
-        required=True,
+        required=False,
         aliases=('aadhaar', 'aadhar', 'uid', 'aadhaar no', 'aadhaar number', 'aadhar no', 'aadhar number', 'aadhaar_number'),
     ),
     ImportFieldDef(
@@ -316,7 +316,7 @@ IMPORT_FIELD_DEFS: List[ImportFieldDef] = [
         key='agent',
         label='Assigned Agent (Name / Code)',
         section='Agent & Package Details',
-        required=True,
+        required=False,
         aliases=('agent', 'assigned agent', 'agent name', 'agent code', 'agent_code', 'broker', 'agent id'),
     ),
     ImportFieldDef(

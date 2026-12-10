@@ -1,7 +1,7 @@
 {% extends 'base.html' %}
 {% load static crm_filters %}
 {% block title %}Receipt {{ receipt.receipt_number }} — {{ crm_company_name }}{% endblock %}
-{% block page_heading %}Payment Acknowledgement Receipt{% endblock %}
+{% block page_heading %}Official Payment Receipt — {{ receipt.receipt_number }}{% endblock %}
 
 {% block content %}
 <div class="d-flex justify-content-between align-items-center flex-wrap gap-2 mb-3 no-print">
@@ -10,17 +10,72 @@
     <span>Back to Haji Profile</span>
   </a>
   <div class="d-flex flex-wrap gap-2">
-    <a href="{% url 'payments:receipt_pdf' txn.pk %}" target="_blank" class="md3-btn md3-btn-tonal">
+    <a href="{% url 'payments:receipt_preview' txn.pk %}" class="md3-btn md3-btn-tonal">
+      <span class="material-symbols-outlined" style="font-size: 18px;">visibility</span>
+      <span>Preview Receipt</span>
+    </a>
+    <a href="{% url 'payments:receipt_pdf' txn.pk %}?download=1" class="md3-btn md3-btn-tonal">
       <span class="material-symbols-outlined" style="font-size: 18px;">picture_as_pdf</span>
-      <span>Download Official PDF</span>
+      <span>Download PDF</span>
     </a>
     <button type="button" onclick="window.print()" class="md3-btn md3-btn-primary">
       <span class="material-symbols-outlined" style="font-size: 18px;">print</span>
-      <span>Print Acknowledgement</span>
+      <span>Print Receipt</span>
     </button>
+    {% if request.user.can_share_agreements %}
+    <button type="button" class="md3-btn md3-btn-outlined" data-bs-toggle="collapse" data-bs-target="#receiptEmailModalCard">
+      <span class="material-symbols-outlined" style="font-size: 18px;">mail</span>
+      <span>Share via Email</span>
+    </button>
+    {% endif %}
+    <a href="{{ whatsapp_url }}" target="_blank" rel="noopener" class="md3-btn md3-btn-outlined">
+      <span class="material-symbols-outlined" style="font-size: 18px;">chat</span>
+      <span>Share via WhatsApp</span>
+    </a>
   </div>
 </div>
 
+{% if request.user.can_share_agreements %}
+<div class="collapse mb-4 no-print" id="receiptEmailModalCard">
+  <div class="md3-card border border-primary">
+    <div class="md3-card-header">
+      <h3 class="md3-card-title">
+        <span class="material-symbols-outlined">mail</span>
+        <span>Email Official Payment Receipt ({{ receipt.receipt_number }}.pdf)</span>
+      </h3>
+    </div>
+    <div class="md3-card-body">
+      <form method="post" action="{% url 'payments:receipt_email' txn.pk %}">
+        {% csrf_token %}
+        <div class="row g-3">
+          <div class="col-12 col-md-6">
+            <label class="md3-field-label">{{ email_form.recipient_email.label }}</label>
+            {{ email_form.recipient_email }}
+          </div>
+          <div class="col-12 col-md-6">
+            <label class="md3-field-label">{{ email_form.cc_emails.label }}</label>
+            {{ email_form.cc_emails }}
+          </div>
+          <div class="col-12">
+            <label class="md3-field-label">{{ email_form.subject.label }}</label>
+            {{ email_form.subject }}
+          </div>
+          <div class="col-12">
+            <label class="md3-field-label">{{ email_form.message_body.label }}</label>
+            {{ email_form.message_body }}
+          </div>
+        </div>
+        <div class="d-flex justify-content-between align-items-center mt-3">
+          <span class="small text-muted">Attachment: <code>{{ receipt.receipt_number }}.pdf</code></span>
+          <button type="submit" class="md3-btn md3-btn-primary">Send Receipt PDF via Email</button>
+        </div>
+      </form>
+    </div>
+  </div>
+</div>
+{% endif %}
+
+<!-- OFFICIAL TRAVEL COMPANY RECEIPT -->
 <div class="md3-card p-4 p-md-5 mb-4">
   <div class="d-flex justify-content-between align-items-start flex-wrap gap-3 pb-3 mb-4 border-bottom">
     <div class="d-flex align-items-center gap-3">
@@ -30,90 +85,88 @@
       <div>
         <h2 class="h5 fw-bold mb-0" style="color: var(--md-sys-color-primary);">{{ company_settings.company_name }}</h2>
         <div class="small text-muted">{{ company_settings.tagline }}</div>
-        <div class="small text-muted">{{ company_settings.office_address }} • {{ company_settings.contact_phone }}</div>
+        <div class="small text-muted">{{ company_settings.office_address }} • {{ company_settings.contact_phone }} • {{ company_settings.official_email }}</div>
+        {% if company_settings.website %}<div class="small text-muted">{{ company_settings.website }}</div>{% endif %}
       </div>
     </div>
     <div class="text-md-end">
-      <div class="fw-bold text-uppercase small text-muted">{{ company_settings.receipt_header|default:"Payment Acknowledgement" }}</div>
-      <div class="h6 fw-bold tabular-nums mb-1">{{ receipt.receipt_number }}</div>
+      <div class="fw-bold text-uppercase small text-muted">{{ company_settings.receipt_header|default:"Official Payment Receipt" }}</div>
+      <div class="h5 fw-bold tabular-nums mb-1">{{ receipt.receipt_number }}</div>
+      <div class="small text-muted mb-1">Receipt Date: <strong>{{ txn.transaction_date|date:"d-M-Y" }}</strong> · TXN #{{ txn.sr_no }}</div>
       {% if txn.is_reversed %}
       <span class="md3-badge badge-unpaid">REVERSED</span>
       {% else %}
-      <span class="md3-badge badge-paid">PAID / CONFIRMED</span>
+      <span class="md3-badge badge-paid">CONFIRMED / PAID</span>
       {% endif %}
     </div>
   </div>
 
+  <!-- Receipt Info -->
   <div class="row g-3 mb-4 small">
-    <div class="col-6 col-md-3">
-      <div class="text-muted">Transaction SR NO</div>
-      <div class="fw-bold tabular-nums">#{{ txn.sr_no }}</div>
-    </div>
-    <div class="col-6 col-md-3">
-      <div class="text-muted">Transaction Date</div>
-      <div class="fw-bold tabular-nums">{{ txn.transaction_date|date:"d-M-Y" }}</div>
-    </div>
-    <div class="col-6 col-md-3">
-      <div class="text-muted">Payment Mode</div>
-      <div class="fw-bold">{{ txn.payment_mode }}</div>
-    </div>
-    <div class="col-6 col-md-3">
-      <div class="text-muted">Reference / UTR No.</div>
-      <div class="fw-bold tabular-nums">{{ txn.reference_no|default:"—" }}</div>
-    </div>
-
     <div class="col-6 col-md-4">
       <div class="text-muted">Haji Name</div>
       <div class="fw-bold fs-6">{{ txn.haji.display_name }}</div>
     </div>
     <div class="col-6 col-md-4">
-      <div class="text-muted">Haji Serial / Mobile</div>
-      <div class="fw-semibold tabular-nums">{{ txn.haji.formatted_serial }} • {{ txn.haji.contact_number }}</div>
+      <div class="text-muted">Registration Number</div>
+      <div class="fw-bold tabular-nums">{{ txn.haji.formatted_serial }}</div>
     </div>
-    <div class="col-12 col-md-4">
-      <div class="text-muted">Package &amp; Room Sharing</div>
+    <div class="col-6 col-md-4">
+      <div class="text-muted">Package Name</div>
       <div class="fw-semibold">{{ txn.booking.package_name_snapshot }} ({{ txn.booking.room_sharing }})</div>
     </div>
-  </div>
-
-  <div class="p-3 rounded-3 border mb-3" style="background: var(--md-sys-color-surface-container);">
-    <div class="row g-3 align-items-center">
-      <div class="col-12 col-md-6">
-        <div class="small text-muted">Amount Received</div>
-        <div class="h3 fw-bold text-success tabular-nums mb-1">{{ txn.amount|inr }}</div>
-        <div class="small fw-medium">{{ amount_words }}</div>
-      </div>
-      <div class="col-12 col-md-6">
-        <div class="row g-2 small">
-          <div class="col-4">
-            <span class="text-muted d-block">Agreed Amount</span>
-            <strong class="tabular-nums">{{ txn.booking.agreement_amount|inr }}</strong>
-          </div>
-          <div class="col-4">
-            <span class="text-muted d-block">Total Paid</span>
-            <strong class="text-success tabular-nums">{{ txn.booking.total_paid|inr }}</strong>
-          </div>
-          <div class="col-4">
-            <span class="text-muted d-block">Balance Pending</span>
-            <strong class="text-danger tabular-nums">{{ txn.booking.pending_amount|inr }}</strong>
-          </div>
-        </div>
-      </div>
+    <div class="col-6 col-md-4">
+      <div class="text-muted">Mobile Number</div>
+      <div class="fw-semibold tabular-nums">{{ txn.haji.contact_number }}</div>
+    </div>
+    <div class="col-6 col-md-4">
+      <div class="text-muted">Email Address</div>
+      <div class="fw-semibold">{{ txn.haji.email|default:"—" }}</div>
+    </div>
+    <div class="col-6 col-md-4">
+      <div class="text-muted">Received By</div>
+      <div class="fw-semibold">{{ txn.created_by.display_name|default:"Office Staff" }}</div>
     </div>
   </div>
 
-  {% if txn.remarks %}
-  <div class="small mb-3"><strong>Remarks:</strong> {{ txn.remarks }}</div>
-  {% endif %}
-  {% if txn.is_reversed %}
-  <div class="alert alert-danger small mb-3"><strong>Reversal Reason:</strong> {{ txn.reversal_reason }}</div>
-  {% endif %}
+  <!-- Structured Payment Information Table -->
+  <div class="table-responsive mb-3">
+    <table class="table table-bordered align-middle mb-0 small">
+      <thead class="table-light">
+        <tr>
+          <th>Description</th>
+          <th class="text-end">Details</th>
+        </tr>
+      </thead>
+      <tbody>
+        <tr><td>Total Package Amount</td><td class="text-end tabular-nums fw-semibold">{{ breakdown.total_package|inr }}</td></tr>
+        <tr><td>Previous Payments</td><td class="text-end tabular-nums">{{ breakdown.previous_payments|inr }}</td></tr>
+        <tr class="table-success"><td class="fw-bold">Current Payment</td><td class="text-end tabular-nums fw-bold fs-6">{{ breakdown.current_payment|inr }}</td></tr>
+        <tr><td>Total Received</td><td class="text-end tabular-nums fw-semibold text-success">{{ breakdown.total_received|inr }}</td></tr>
+        <tr><td>Remaining Balance</td><td class="text-end tabular-nums fw-semibold text-danger">{{ breakdown.remaining_balance|inr }}</td></tr>
+        <tr><td>Payment Method</td><td class="text-end fw-semibold">{{ txn.payment_mode }}</td></tr>
+        <tr><td>Transaction ID / Reference</td><td class="text-end tabular-nums">{{ txn.reference_no|default:"—" }}</td></tr>
+      </tbody>
+    </table>
+  </div>
 
-  <div class="d-flex justify-content-between align-items-end mt-5 pt-4 border-top small text-muted">
-    <div>{{ company_settings.receipt_footer_note }}</div>
-    <div class="text-end">
-      <div class="fw-semibold text-dark">Authorized Signatory</div>
-      <div>{{ company_settings.company_name }}</div>
+  <div class="p-3 rounded-3 border mb-3 small" style="background: var(--md-sys-color-surface-container);">
+    <div><strong>Amount in Words:</strong> {{ amount_words }}</div>
+    {% if txn.remarks %}<div class="mt-1"><strong>Remarks:</strong> {{ txn.remarks }}</div>{% endif %}
+    {% if txn.is_reversed %}<div class="text-danger mt-1"><strong>Reversal Reason:</strong> {{ txn.reversal_reason }}</div>{% endif %}
+  </div>
+
+  <div class="d-flex justify-content-between align-items-end flex-wrap gap-3 mt-5 pt-4 border-top small text-muted">
+    <div>
+      <div>{{ company_settings.receipt_footer_note }}</div>
+      <div class="mt-1">Generated: {% now "d-M-Y H:i" %}</div>
+    </div>
+    <div class="d-flex gap-4">
+      <div class="text-center border rounded px-3 py-2">Company Official Stamp</div>
+      <div class="text-end">
+        <div class="fw-semibold text-dark">Authorized Signatory</div>
+        <div>{{ company_settings.company_name }}</div>
+      </div>
     </div>
   </div>
 </div>

@@ -114,6 +114,22 @@ class CustomUser(AbstractUser):
         return self.can_manage_hajis
 
     @property
+    def can_view_agreements(self):
+        return True
+
+    @property
+    def can_manage_agreements(self):
+        return self.is_company_admin or self.role in (self.ROLE_MANAGER, self.ROLE_BOOKING_STAFF)
+
+    @property
+    def can_delete_agreements(self):
+        return self.is_company_admin or self.role == self.ROLE_MANAGER
+
+    @property
+    def can_share_agreements(self):
+        return self.can_manage_agreements or self.can_manage_payments
+
+    @property
     def can_manage_operations(self):
         """Allows updating travel schedules, Aadhaar/PAN verification, vaccination, and welcome kit."""
         return self.is_company_admin or self.role in (

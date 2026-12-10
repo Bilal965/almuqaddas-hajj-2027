@@ -1,0 +1,55 @@
+{% extends 'base.html' %}
+{% block title %}Share Agreement via Email — {{ agreement.agreement_id }}{% endblock %}
+{% block page_heading %}Share Model Agreement via Email{% endblock %}
+
+{% block content %}
+<div class="md3-card" style="max-width: 780px;">
+  <div class="md3-card-header">
+    <h2 class="md3-card-title">
+      <span class="material-symbols-outlined">mail</span>
+      <span>Send {{ agreement.agreement_id }} via Email</span>
+    </h2>
+    <a href="{% url 'agreements:detail' agreement.pk %}" class="md3-btn md3-btn-sm md3-btn-outlined">Back</a>
+  </div>
+  <div class="md3-card-body">
+    <div class="p-3 rounded-3 border mb-4 small d-flex flex-wrap justify-content-between align-items-center gap-2" style="background: var(--md-sys-color-surface-container);">
+      <div>
+        <strong>Haji:</strong> {{ agreement.haji.display_name }} ({{ agreement.haji_registration_number }}) ·
+        <strong>Attachment:</strong> <code>{{ agreement.original_filename }}</code> ({{ agreement.file_size|filesizeformat }})
+      </div>
+      <span class="md3-badge badge-paid">PDF Attached Automatically</span>
+    </div>
+
+    <form method="post" novalidate>
+      {% csrf_token %}
+      <div class="mb-3">
+        <label class="md3-field-label">{{ form.recipient_email.label }}</label>
+        {{ form.recipient_email }}
+        {% for err in form.recipient_email.errors %}<div class="md3-error-text">{{ err }}</div>{% endfor %}
+      </div>
+      <div class="mb-3">
+        <label class="md3-field-label">{{ form.cc_emails.label }}</label>
+        {{ form.cc_emails }}
+        {% for err in form.cc_emails.errors %}<div class="md3-error-text">{{ err }}</div>{% endfor %}
+      </div>
+      <div class="mb-3">
+        <label class="md3-field-label">{{ form.subject.label }}</label>
+        {{ form.subject }}
+        {% for err in form.subject.errors %}<div class="md3-error-text">{{ err }}</div>{% endfor %}
+      </div>
+      <div class="mb-4">
+        <label class="md3-field-label">{{ form.message_body.label }}</label>
+        {{ form.message_body }}
+        {% for err in form.message_body.errors %}<div class="md3-error-text">{{ err }}</div>{% endfor %}
+      </div>
+      <div class="d-flex justify-content-end gap-2">
+        <a href="{% url 'agreements:detail' agreement.pk %}" class="md3-btn md3-btn-outlined">Cancel</a>
+        <button type="submit" class="md3-btn md3-btn-primary">
+          <span class="material-symbols-outlined" style="font-size: 18px;">send</span>
+          <span>Send Email with PDF</span>
+        </button>
+      </div>
+    </form>
+  </div>
+</div>
+{% endblock %}

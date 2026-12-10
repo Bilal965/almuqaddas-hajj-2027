@@ -1,0 +1,168 @@
+{% extends 'base.html' %}
+{% block title %}Preview PDF: {{ doc_title }} — {{ crm_company_name }}{% endblock %}
+{% block page_heading %}PDF Preview — {{ doc_title }}{% endblock %}
+
+{% block content %}
+<div class="md3-card" id="crmPdfViewerContainer">
+  <!-- Viewer Toolbar -->
+  <div class="md3-card-header flex-wrap gap-2">
+    <div class="min-w-0">
+      <h2 class="md3-card-title text-truncate">
+        <span class="material-symbols-outlined">picture_as_pdf</span>
+        <span class="text-truncate">{{ doc_title }}</span>
+      </h2>
+      {% if doc_subtitle %}
+      <div class="small text-muted text-truncate">{{ doc_subtitle }}</div>
+      {% endif %}
+    </div>
+
+    <div class="d-flex flex-wrap align-items-center gap-2 no-print">
+      <div class="btn-group btn-group-sm" role="group" aria-label="Page Navigation">
+        <button type="button" id="pdfPrevPage" class="btn btn-outline-secondary" title="Previous Page">
+          <span class="material-symbols-outlined align-middle" style="font-size: 16px;">chevron_left</span>
+        </button>
+        <span class="btn btn-outline-secondary disabled tabular-nums" id="pdfPageInfo">Page 1 / 1</span>
+        <button type="button" id="pdfNextPage" class="btn btn-outline-secondary" title="Next Page">
+          <span class="material-symbols-outlined align-middle" style="font-size: 16px;">chevron_right</span>
+        </button>
+      </div>
+
+      <div class="btn-group btn-group-sm" role="group" aria-label="Zoom Controls">
+        <button type="button" id="pdfZoomOut" class="btn btn-outline-secondary" title="Zoom Out">
+          <span class="material-symbols-outlined align-middle" style="font-size: 16px;">zoom_out</span>
+        </button>
+        <span class="btn btn-outline-secondary disabled tabular-nums" id="pdfZoomLabel">115%</span>
+        <button type="button" id="pdfZoomIn" class="btn btn-outline-secondary" title="Zoom In">
+          <span class="material-symbols-outlined align-middle" style="font-size: 16px;">zoom_in</span>
+        </button>
+      </div>
+
+      <button type="button" id="pdfFullscreenBtn" class="md3-btn md3-btn-sm md3-btn-outlined" title="Full Screen">
+        <span class="material-symbols-outlined" style="font-size: 17px;">fullscreen</span>
+        <span class="d-none d-md-inline">Fullscreen</span>
+      </button>
+
+      <button type="button" id="pdfPrintBtn" class="md3-btn md3-btn-sm md3-btn-outlined" title="Print PDF">
+        <span class="material-symbols-outlined" style="font-size: 17px;">print</span>
+        <span class="d-none d-sm-inline">Print</span>
+      </button>
+
+      <a href="{{ download_url|default:pdf_url }}" class="md3-btn md3-btn-sm md3-btn-tonal">
+        <span class="material-symbols-outlined" style="font-size: 17px;">download</span>
+        <span>Download</span>
+      </a>
+
+      <a href="{{ back_url|default:'javascript:history.back()' }}" class="md3-btn md3-btn-sm md3-btn-primary">
+        <span class="material-symbols-outlined" style="font-size: 17px;">close</span>
+        <span>Close</span>
+      </a>
+    </div>
+  </div>
+
+  <!-- Viewport -->
+  <div class="md3-card-body p-2 p-md-3" style="background: #1E293B; min-height: 75vh; overflow: auto;" id="pdfStageWrapper">
+    <div id="pdfCanvasStage" class="d-flex flex-column align-items-center gap-3">
+      <div class="text-white small py-4" id="pdfLoadingState">Loading secure PDF preview...</div>
+      <canvas id="pdfRenderCanvas" class="shadow rounded bg-white d-none" style="max-width: 100%; height: auto;"></canvas>
+    </div>
+
+    <!-- Same-origin fallback embed when PDF.js CDN is unreachable in air-gapped environments -->
+    <iframe id="pdfFallbackFrame"
+            src="about:blank"
+            data-src="{{ pdf_url }}"
+            class="d-none w-100 rounded border-0 bg-white"
+            style="height: 78vh;"
+            title="PDF Preview"></iframe>
+  </div>
+</div>
+
+<script type="module">
+(async function () {
+  const pdfUrl = "{{ pdf_url|escapejs }}";
+  const stage = document.getElementById('pdfRenderCanvas');
+  const loadingEl = document.getElementById('pdfLoadingState');
+  const fallbackFrame = document.getElementById('pdfFallbackFrame');
+  const pageInfo = document.getElementById('pdfPageInfo');
+  const zoomLabel = document.getElementById('pdfZoomLabel');
+  const container = document.getElementById('crmPdfViewerContainer');
+
+  let pdfDoc = null;
+  let pageNum = 1;
+  let scale = 1.15;
+  let rendering = false;
+
+  function showNativeFallback() {
+    loadingEl.classList.add('d-none');
+    stage.classList.add('d-none');
+    fallbackFrame.src = pdfUrl;
+    fallbackFrame.classList.remove('d-none');
+  }
+
+  async function renderPage(num) {
+    if (!pdfDoc || rendering) return;
+    rendering = true;
+    try {
+      const page = await pdfDoc.getPage(num);
+      const viewport = page.getViewport({ scale });
+      const ctx = stage.getContext('2d');
+      stage.width = viewport.width;
+      stage.height = viewport.height;
+      await page.render({ canvasContext: ctx, viewport }).promise;
+      pageInfo.textContent = `Page ${pageNum} / ${pdfDoc.numPages}`;
+      zoomLabel.textContent = `${Math.round(scale * 100)}%`;
+      stage.classList.remove('d-none');
+      loadingEl.classList.add('d-none');
+    } catch (e) {
+      showNativeFallback();
+    } finally {
+      rendering = false;
+    }
+  }
+
+  try {
+    const pdfjsLib = await import('https://cdnjs.cloudflare.com/ajax/libs/pdf.js/4.7.76/pdf.min.mjs');
+    pdfjsLib.GlobalWorkerOptions.workerSrc = 'https://cdnjs.cloudflare.com/ajax/libs/pdf.js/4.7.76/pdf.worker.min.mjs';
+    pdfDoc = await pdfjsLib.getDocument({ url: pdfUrl, withCredentials: true }).promise;
+    await renderPage(pageNum);
+  } catch (err) {
+    showNativeFallback();
+  }
+
+  document.getElementById('pdfPrevPage').addEventListener('click', () => {
+    if (pdfDoc && pageNum > 1) {
+      pageNum -= 1;
+      renderPage(pageNum);
+    }
+  });
+  document.getElementById('pdfNextPage').addEventListener('click', () => {
+    if (pdfDoc && pageNum < pdfDoc.numPages) {
+      pageNum += 1;
+      renderPage(pageNum);
+    }
+  });
+  document.getElementById('pdfZoomIn').addEventListener('click', () => {
+    scale = Math.min(2.6, +(scale + 0.2).toFixed(2));
+    if (pdfDoc) renderPage(pageNum);
+  });
+  document.getElementById('pdfZoomOut').addEventListener('click', () => {
+    scale = Math.max(0.6, +(scale - 0.2).toFixed(2));
+    if (pdfDoc) renderPage(pageNum);
+  });
+  document.getElementById('pdfFullscreenBtn').addEventListener('click', () => {
+    if (!document.fullscreenElement) {
+      container.requestFullscreen?.();
+    } else {
+      document.exitFullscreen?.();
+    }
+  });
+  document.getElementById('pdfPrintBtn').addEventListener('click', () => {
+    const w = window.open(pdfUrl, '_blank');
+    if (w) {
+      w.addEventListener('load', () => { try { w.print(); } catch (e) {} });
+    } else {
+      window.print();
+    }
+  });
+})();
+</script>
+{% endblock %}

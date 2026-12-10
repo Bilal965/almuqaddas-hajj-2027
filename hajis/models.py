@@ -57,6 +57,7 @@ class Haji(models.Model):
     contact_number = models.CharField(max_length=20, db_index=True)
     normalized_contact = models.CharField(max_length=25, blank=True, db_index=True)
     emergency_contact_number = models.CharField(max_length=20, blank=True)
+    email = models.EmailField(max_length=254, blank=True, db_index=True)
 
     # Structured Address Management
     house_number = models.CharField(max_length=100, blank=True)

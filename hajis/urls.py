@@ -17,5 +17,9 @@ urlpatterns = [
     path('<int:pk>/checklist-update/', views.haji_checklist_update_view, name='checklist_update'),
     path('<int:pk>/print/', views.haji_print_view, name='print'),
     path('<int:pk>/pdf/', views.haji_profile_pdf_view, name='profile_pdf'),
+    path('<int:pk>/registration-pdf/', views.haji_registration_pdf_view, name='registration_pdf'),
+    path('<int:pk>/statement-pdf/', views.haji_statement_pdf_view, name='statement_pdf'),
+    path('<int:pk>/outstanding-pdf/', views.haji_outstanding_pdf_view, name='outstanding_pdf'),
+    path('<int:pk>/pdf-preview/<str:doc_kind>/', views.haji_pdf_preview_view, name='pdf_preview'),
     path('<int:pk>/delete/', views.haji_soft_delete_view, name='delete'),
 ]

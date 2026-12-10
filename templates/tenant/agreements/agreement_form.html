@@ -1,0 +1,72 @@
+{% extends 'base.html' %}
+{% block title %}{{ page_title }} — {{ crm_company_name }}{% endblock %}
+{% block page_heading %}{{ page_title }}{% endblock %}
+
+{% block content %}
+<div class="md3-card" style="max-width: 820px;">
+  <div class="md3-card-header">
+    <h2 class="md3-card-title">
+      <span class="material-symbols-outlined">description</span>
+      <span>{{ page_title }}</span>
+    </h2>
+    <a href="{% url 'agreements:list' %}" class="md3-btn md3-btn-sm md3-btn-outlined">Back to List</a>
+  </div>
+  <div class="md3-card-body">
+    <form method="post" enctype="multipart/form-data" novalidate>
+      {% csrf_token %}
+      {% if form.non_field_errors %}
+      <div class="alert alert-danger small">{% for err in form.non_field_errors %}<div>{{ err }}</div>{% endfor %}</div>
+      {% endif %}
+
+      <div class="row g-3">
+        <div class="col-12">
+          <label class="md3-field-label">{{ form.haji.label }} *</label>
+          {{ form.haji }}
+          {% for err in form.haji.errors %}<div class="md3-error-text">{{ err }}</div>{% endfor %}
+        </div>
+        <div class="col-12 col-md-6">
+          <label class="md3-field-label">{{ form.title.label }} *</label>
+          {{ form.title }}
+          {% for err in form.title.errors %}<div class="md3-error-text">{{ err }}</div>{% endfor %}
+        </div>
+        <div class="col-12 col-md-6">
+          <label class="md3-field-label">{{ form.agreement_number.label }} *</label>
+          {{ form.agreement_number }}
+          {% for err in form.agreement_number.errors %}<div class="md3-error-text">{{ err }}</div>{% endfor %}
+        </div>
+        <div class="col-12 col-md-6">
+          <label class="md3-field-label">{{ form.agreement_date.label }}</label>
+          {{ form.agreement_date }}
+          {% for err in form.agreement_date.errors %}<div class="md3-error-text">{{ err }}</div>{% endfor %}
+        </div>
+        <div class="col-12 col-md-6">
+          <label class="md3-field-label">{{ form.status.label }}</label>
+          {{ form.status }}
+          {% for err in form.status.errors %}<div class="md3-error-text">{{ err }}</div>{% endfor %}
+        </div>
+        <div class="col-12">
+          <label class="md3-field-label">{{ form.pdf_file.label }}{% if not is_edit %} *{% endif %}</label>
+          {{ form.pdf_file }}
+          {% if is_edit and agreement.original_filename %}
+          <div class="small text-muted mt-1">Current PDF: <strong>{{ agreement.original_filename }}</strong> (upload new PDF only to replace it).</div>
+          {% endif %}
+          {% for err in form.pdf_file.errors %}<div class="md3-error-text">{{ err }}</div>{% endfor %}
+        </div>
+        <div class="col-12">
+          <label class="md3-field-label">{{ form.description.label }}</label>
+          {{ form.description }}
+          {% for err in form.description.errors %}<div class="md3-error-text">{{ err }}</div>{% endfor %}
+        </div>
+      </div>
+
+      <div class="d-flex justify-content-end gap-2 mt-4 pt-3 border-top">
+        <a href="{% url 'agreements:list' %}" class="md3-btn md3-btn-outlined">Cancel</a>
+        <button type="submit" class="md3-btn md3-btn-primary">
+          <span class="material-symbols-outlined" style="font-size: 18px;">save</span>
+          <span>{% if is_edit %}Save Changes{% else %}Upload Model Agreement{% endif %}</span>
+        </button>
+      </div>
+    </form>
+  </div>
+</div>
+{% endblock %}

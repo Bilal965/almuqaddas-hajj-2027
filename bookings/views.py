@@ -2,9 +2,10 @@
 from django.contrib import messages
 from django.contrib.auth.decorators import login_required
 from django.db import transaction
-from django.http import JsonResponse
+from django.http import HttpResponse, JsonResponse
 from django.shortcuts import get_object_or_404, redirect, render
 from django.utils import timezone
+from django.views.decorators.clickjacking import xframe_options_sameorigin
 
 from accounts.permissions import permission_check
 from audit.utils import compute_model_diff, log_audit_event
@@ -151,3 +152,22 @@ def haji_booking_info_json(request, haji_id):
         'surname': haji.surname,
         'bookings': booking_list,
     })
+
+
+@login_required
+@xframe_options_sameorigin
+def booking_confirmation_pdf_view(request, pk):
+    """Generate official Booking Confirmation PDF using shared branded ReportLab builder."""
+    booking = get_object_or_404(
+        Booking.objects.select_related('haji', 'package', 'agent'),
+        pk=pk,
+        haji__is_deleted=False,
+    )
+    from reports.pdf_documents import build_booking_confirmation_pdf_bytes
+
+    pdf_bytes = build_booking_confirmation_pdf_bytes(booking, request.user)
+    disposition = 'attachment' if request.GET.get('download') == '1' else 'inline'
+    resp = HttpResponse(pdf_bytes, content_type='application/pdf')
+    resp['Content-Disposition'] = f'{disposition}; filename="BKG-{booking.pk:05d}_Confirmation.pdf"'
+    resp['X-Content-Type-Options'] = 'nosniff'
+    return resp

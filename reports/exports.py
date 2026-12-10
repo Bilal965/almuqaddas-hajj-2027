@@ -119,53 +119,44 @@ def build_pdf_response(filename_prefix, title, headers, rows, summary_row=None, 
     company = CompanySettings.get_solo()
     brand_hex = company.primary_color if (company.primary_color and company.primary_color.startswith('#')) else '#0F3D7A'
     buf = io.BytesIO()
+    from reports.pdf_documents import _draw_footer_and_page_number, _resolve_fonts, _build_header_block
+
+    font_reg, font_bold, has_unicode = _resolve_fonts()
+    styles = getSampleStyleSheet()
+    title_style = ParagraphStyle('PDFTitle', parent=styles['Normal'], fontName=font_bold, fontSize=13, textColor=colors.HexColor(brand_hex))
+    sub_style = ParagraphStyle('PDFSub', parent=styles['Normal'], fontName=font_reg, fontSize=8, textColor=colors.HexColor('#475569'))
+    sec_style = ParagraphStyle('PDFSec', parent=styles['Normal'], fontName=font_bold, fontSize=9.5, textColor=colors.HexColor(brand_hex), spaceBefore=4, spaceAfter=4)
+    cell_style = ParagraphStyle('PDFCell', parent=styles['Normal'], fontName=font_reg, fontSize=8, leading=10)
+    head_style = ParagraphStyle('PDFHead', parent=styles['Normal'], fontName=font_bold, fontSize=8, leading=10, textColor=colors.white)
+
     doc = SimpleDocTemplate(
         buf,
         pagesize=landscape(A4),
         leftMargin=12 * mm,
         rightMargin=12 * mm,
         topMargin=12 * mm,
-        bottomMargin=12 * mm,
-    )
-    styles = getSampleStyleSheet()
-    title_style = ParagraphStyle(
-        'PDFTitle',
-        parent=styles['Heading2'],
-        fontSize=14,
-        textColor=colors.HexColor(brand_hex),
-        spaceAfter=2,
-    )
-    meta_style = ParagraphStyle(
-        'PDFMeta',
-        parent=styles['Normal'],
-        fontSize=8.5,
-        textColor=colors.HexColor('#475569'),
-        spaceAfter=8,
-    )
-    cell_style = ParagraphStyle('PDFCell', parent=styles['Normal'], fontSize=8, leading=10)
-    head_style = ParagraphStyle(
-        'PDFHead',
-        parent=styles['Normal'],
-        fontSize=8,
-        leading=10,
-        textColor=colors.white,
-        fontName='Helvetica-Bold',
+        bottomMargin=30 * mm,
     )
 
     elements = [
-        Paragraph(f'{company.company_name} — {title}', title_style),
+        Paragraph(f'<b>{company.company_name}</b> — {title}', title_style),
         Paragraph(
-            f'{company.tagline} &nbsp;|&nbsp; Generated: {timezone.localtime().strftime("%d-%b-%Y %I:%M %p")} &nbsp;|&nbsp; Records: {len(rows)}',
-            meta_style,
+            f'{company.tagline or ""} | {company.office_address or ""} | Tel: {company.contact_phone or "—"} | {company.website or ""} | Records: {len(rows)}',
+            sub_style,
         ),
-        Spacer(1, 4),
+        Spacer(1, 5),
     ]
 
     table_data = [[Paragraph(str(h), head_style) for h in headers]]
     for r in rows:
         formatted_row = []
         for val in r:
-            txt = f'{val:,.2f}' if isinstance(val, Decimal) else ('' if val is None else str(val))
+            if isinstance(val, Decimal):
+                txt = f'{val:,.2f}'
+            else:
+                txt = '' if val is None else str(val)
+                if not has_unicode:
+                    txt = txt.replace('₹', 'Rs. ')
             formatted_row.append(Paragraph(txt.replace('&', '&amp;'), cell_style))
         table_data.append(formatted_row)
 
@@ -173,6 +164,8 @@ def build_pdf_response(filename_prefix, title, headers, rows, summary_row=None, 
         sum_formatted = []
         for val in summary_row:
             txt = f'{val:,.2f}' if isinstance(val, Decimal) else ('' if val is None else str(val))
+            if not has_unicode:
+                txt = txt.replace('₹', 'Rs. ')
             sum_formatted.append(Paragraph(f'<b>{txt}</b>', cell_style))
         table_data.append(sum_formatted)
 
@@ -195,7 +188,8 @@ def build_pdf_response(filename_prefix, title, headers, rows, summary_row=None, 
     tbl.setStyle(TableStyle(style_cmds))
     elements.append(tbl)
 
-    doc.build(elements)
+    footer_cb = lambda c, d: _draw_footer_and_page_number(c, d, company, font_reg, font_bold, f'{company.company_name} — Official CRM Financial/Operations Report')
+    doc.build(elements, onFirstPage=footer_cb, onLaterPages=footer_cb)
     buf.seek(0)
     stamp = timezone.localtime().strftime('%Y%m%d_%H%M')
     filename = f'{filename_prefix}_{stamp}.pdf'

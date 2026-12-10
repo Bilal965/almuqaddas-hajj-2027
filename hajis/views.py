@@ -16,7 +16,9 @@ from django.db.models.functions import Coalesce, TruncMonth
 from django.http import HttpResponse, JsonResponse
 from django.shortcuts import get_object_or_404, redirect, render
 from django.template.loader import render_to_string
+from django.urls import reverse
 from django.utils import timezone
+from django.views.decorators.clickjacking import xframe_options_sameorigin
 from django.views.decorators.http import require_POST
 from reportlab.lib import colors
 from reportlab.lib.pagesizes import A4
@@ -250,6 +252,18 @@ def _compute_dashboard_metrics():
         'upcoming_arrivals': Haji.objects.filter(tentative_arrival_date__gte=today).count(),
     }
 
+    from agreements.models import ModelAgreement
+
+    active_agrs = ModelAgreement.objects.filter(haji__is_deleted=False)
+    agreement_stats = {
+        'total': active_agrs.count(),
+        'uploaded': active_agrs.filter(status=ModelAgreement.STATUS_UPLOADED).count(),
+        'draft': active_agrs.filter(status=ModelAgreement.STATUS_DRAFT).count(),
+        'shared': active_agrs.filter(status=ModelAgreement.STATUS_SHARED).count(),
+        'revised': active_agrs.filter(status=ModelAgreement.STATUS_REVISED).count(),
+        'archived': active_agrs.filter(status=ModelAgreement.STATUS_ARCHIVED).count(),
+    }
+
     return {
         'total_registered_hajis': total_registered_hajis,
         'total_booking_amount': agg['total_booking_amount'],
@@ -261,6 +275,7 @@ def _compute_dashboard_metrics():
         'total_packages_booked': total_packages_booked,
         'chart_payload': chart_payload,
         'alerts': alerts,
+        'agreement_stats': agreement_stats,
     }
 
 
@@ -576,7 +591,10 @@ def haji_create_view(request):
                 for f in (
                     'photo',
                     'passport_document',
+                    'pan_document',
                     'aadhaar_document',
+                    'aadhaar_front_document',
+                    'aadhaar_back_document',
                     'vaccination_certificate',
                     'payment_receipt_document',
                     'other_document',
@@ -623,6 +641,7 @@ def haji_create_view(request):
                     parent_spouse_name=(cd.get('parent_spouse_name') or '').strip(),
                     contact_number=cd['contact_number'].strip(),
                     emergency_contact_number=cd.get('emergency_contact_number', '').strip(),
+                    email=(cd.get('email') or '').strip(),
                     house_number=(cd.get('house_number') or '').strip(),
                     floor_number=(cd.get('floor_number') or '').strip(),
                     street_building=(cd.get('street_building') or '').strip(),
@@ -637,7 +656,16 @@ def haji_create_view(request):
                     passport_issue_place=(cd.get('passport_issue_place') or '').strip(),
                     passport_expiry_date=cd.get('passport_expiry_date'),
                     pan_number=cd.get('pan_number', ''),
+                    pan_holder_name=(cd.get('pan_holder_name') or '').strip(),
+                    pan_father_name=(cd.get('pan_father_name') or '').strip(),
+                    pan_dob=cd.get('pan_dob'),
+                    pan_verification_status=(cd.get('pan_verification_status') or '').strip(),
                     aadhaar_number=cd.get('aadhaar_number', ''),
+                    aadhaar_holder_name=(cd.get('aadhaar_holder_name') or '').strip(),
+                    aadhaar_dob=cd.get('aadhaar_dob'),
+                    aadhaar_gender=(cd.get('aadhaar_gender') or '').strip(),
+                    aadhaar_address=(cd.get('aadhaar_address') or '').strip(),
+                    aadhaar_verification_status=(cd.get('aadhaar_verification_status') or '').strip(),
                     departure_place=(cd.get('departure_place') or '').strip(),
                     arrival_place=(cd.get('arrival_place') or '').strip(),
                     tentative_departure_date=cd.get('tentative_departure_date'),
@@ -656,7 +684,7 @@ def haji_create_view(request):
                 )
 
                 pkg = cd['package']
-                agent = cd['agent']
+                agent = cd.get('agent')
                 booking = Booking.objects.create(
                     haji=haji,
                     package=pkg,
@@ -676,7 +704,10 @@ def haji_create_view(request):
                 # Save manually uploaded supporting documents in private vault
                 doc_map = [
                     ('passport_document', HajiDocument.TYPE_PASSPORT),
+                    ('pan_document', HajiDocument.TYPE_PAN_CARD),
                     ('aadhaar_document', HajiDocument.TYPE_AADHAAR),
+                    ('aadhaar_front_document', HajiDocument.TYPE_AADHAAR_FRONT),
+                    ('aadhaar_back_document', HajiDocument.TYPE_AADHAAR_BACK),
                     ('vaccination_certificate', HajiDocument.TYPE_VACCINATION),
                     ('payment_receipt_document', HajiDocument.TYPE_PAYMENT_RECEIPT),
                     ('other_document', HajiDocument.TYPE_OTHER),
@@ -690,19 +721,18 @@ def haji_create_view(request):
                             form.verified_mimes.get(field_name),
                             request.user,
                         )
-                _finalize_draft_ocr_docs(haji, cd.get('draft_key') or '', request.user)
-
                 _finalize_draft_ocr_docs(haji, cd.get('draft_key') or draft_key, request.user)
         except IntegrityError as exc:
             _map_integrity_error_to_form(form, exc)
         else:
+            agent_label = f'{agent.name} ({agent.agent_id})' if agent else 'Not Assigned'
             log_audit_event(
                 action='CREATE',
                 model_name='Haji',
                 object_id=haji.pk,
                 object_repr=str(haji),
                 notes=(
-                    f'Agent: {agent.name} ({agent.agent_id}), '
+                    f'Agent: {agent_label}, '
                     f'Package: {pkg.name}, Agreement: {booking.agreement_amount}'
                 ),
                 request=request,
@@ -748,6 +778,7 @@ def haji_edit_view(request, pk):
         'place_of_birth': haji.place_of_birth,
         'contact_number': haji.contact_number,
         'emergency_contact_number': haji.emergency_contact_number,
+        'email': haji.email,
         'house_number': haji.house_number,
         'floor_number': haji.floor_number,
         'street_building': haji.street_building,
@@ -800,6 +831,7 @@ def haji_edit_view(request, pk):
                 haji.parent_spouse_name = (cd.get('parent_spouse_name') or '').strip()
                 haji.contact_number = cd['contact_number'].strip()
                 haji.emergency_contact_number = cd.get('emergency_contact_number', '').strip()
+                haji.email = (cd.get('email') or '').strip()
                 haji.house_number = (cd.get('house_number') or '').strip()
                 haji.floor_number = (cd.get('floor_number') or '').strip()
                 haji.street_building = (cd.get('street_building') or '').strip()
@@ -814,7 +846,16 @@ def haji_edit_view(request, pk):
                 haji.passport_issue_place = (cd.get('passport_issue_place') or '').strip()
                 haji.passport_expiry_date = cd.get('passport_expiry_date')
                 haji.pan_number = cd.get('pan_number', '')
+                haji.pan_holder_name = (cd.get('pan_holder_name') or '').strip()
+                haji.pan_father_name = (cd.get('pan_father_name') or '').strip()
+                haji.pan_dob = cd.get('pan_dob')
+                haji.pan_verification_status = (cd.get('pan_verification_status') or '').strip()
                 haji.aadhaar_number = cd.get('aadhaar_number', '')
+                haji.aadhaar_holder_name = (cd.get('aadhaar_holder_name') or '').strip()
+                haji.aadhaar_dob = cd.get('aadhaar_dob')
+                haji.aadhaar_gender = (cd.get('aadhaar_gender') or '').strip()
+                haji.aadhaar_address = (cd.get('aadhaar_address') or '').strip()
+                haji.aadhaar_verification_status = (cd.get('aadhaar_verification_status') or '').strip()
                 haji.departure_place = (cd.get('departure_place') or '').strip()
                 haji.arrival_place = (cd.get('arrival_place') or '').strip()
                 haji.tentative_departure_date = cd.get('tentative_departure_date')
@@ -843,10 +884,13 @@ def haji_edit_view(request, pk):
                     locked_booking.room_sharing = cd['room_sharing']
                     locked_booking.booking_date = cd['booking_date']
                     locked_booking.booking_remarks = cd.get('booking_remarks', '').strip()
-                    if selected_agent and selected_agent.pk != locked_booking.agent_id:
+                    if selected_agent is None:
+                        locked_booking.agent = None
+                        locked_booking.agent_assigned_at = None
+                    elif selected_agent.pk != locked_booking.agent_id:
                         locked_booking.agent = selected_agent
                         locked_booking.agent_assigned_at = timezone.now()
-                    elif selected_agent and not locked_booking.agent_assigned_at:
+                    elif not locked_booking.agent_assigned_at:
                         locked_booking.agent_assigned_at = timezone.now()
                     locked_booking.updated_by = request.user
                     locked_booking.save()
@@ -870,7 +914,10 @@ def haji_edit_view(request, pk):
 
                 doc_map = [
                     ('passport_document', HajiDocument.TYPE_PASSPORT),
+                    ('pan_document', HajiDocument.TYPE_PAN_CARD),
                     ('aadhaar_document', HajiDocument.TYPE_AADHAAR),
+                    ('aadhaar_front_document', HajiDocument.TYPE_AADHAAR_FRONT),
+                    ('aadhaar_back_document', HajiDocument.TYPE_AADHAAR_BACK),
                     ('vaccination_certificate', HajiDocument.TYPE_VACCINATION),
                     ('payment_receipt_document', HajiDocument.TYPE_PAYMENT_RECEIPT),
                     ('other_document', HajiDocument.TYPE_OTHER),
@@ -976,6 +1023,7 @@ def haji_detail_view(request, pk):
 
     travel_form = HajiTravelUpdateForm(instance=haji)
     checklist_form = HajiChecklistUpdateForm(instance=haji)
+    agreements = list(haji.agreements.select_related('uploaded_by').order_by('-created_at'))
 
     return render(
         request,
@@ -990,6 +1038,7 @@ def haji_detail_view(request, pk):
             'total_pending': total_pending,
             'transactions': transactions,
             'documents': visible_docs,
+            'agreements': agreements,
             'doc_form': doc_form,
             'travel_form': travel_form,
             'checklist_form': checklist_form,
@@ -1097,6 +1146,7 @@ def _build_haji_directory_export_data(request):
         'DOB',
         'Place of Birth',
         'Contact',
+        'Email',
         'House No',
         'Floor',
         'Street / Building',
@@ -1136,6 +1186,7 @@ def _build_haji_directory_export_data(request):
             h.date_of_birth.strftime('%d-%m-%Y') if (can_sensitive and h.date_of_birth) else ('Restricted' if not can_sensitive else '—'),
             h.place_of_birth if can_sensitive else 'Restricted',
             h.contact_number,
+            (h.email or '—') if can_sensitive else 'Restricted',
             (h.house_number or '—') if can_sensitive else 'Restricted',
             (h.floor_number or '—') if can_sensitive else 'Restricted',
             (h.street_building or '—') if can_sensitive else 'Restricted',
@@ -1198,195 +1249,96 @@ def haji_export_pdf_view(request):
 
 
 @login_required
+@xframe_options_sameorigin
 def haji_profile_pdf_view(request, pk):
-    """Generate a single Haji complete profile PDF including personal, passport, travel, and payments."""
+    """Generate official branded Haji Complete Profile PDF."""
     haji = get_object_or_404(
         Haji.objects.prefetch_related(
             Prefetch(
                 'bookings',
-                queryset=Booking.objects.filter(is_active=True).select_related('package').order_by('-booking_date', '-id'),
+                queryset=Booking.objects.filter(is_active=True).select_related('package', 'agent').order_by('-booking_date', '-id'),
             )
         ),
         pk=pk,
     )
-    can_sensitive = request.user.can_view_sensitive_identity
-    company = CompanySettings.get_solo()
-    bookings = list(haji.bookings.all())
-    transactions = haji.transactions.select_related('booking').order_by('transaction_date', 'sr_no')
+    from reports.pdf_documents import build_haji_profile_pdf_bytes
 
-    buf = io.BytesIO()
-    doc = SimpleDocTemplate(buf, pagesize=A4, leftMargin=16*mm, rightMargin=16*mm, topMargin=14*mm, bottomMargin=14*mm)
-    styles = getSampleStyleSheet()
-    title_style = ParagraphStyle('HTitle', parent=styles['Heading1'], fontSize=15, textColor=colors.HexColor('#0F3D7A'), spaceAfter=2)
-    sec_style = ParagraphStyle('SecHdr', parent=styles['Heading3'], fontSize=10.5, textColor=colors.HexColor('#0F3D7A'), spaceBefore=8, spaceAfter=4)
-    sub_style = ParagraphStyle('HSub', parent=styles['Normal'], fontSize=8.5, textColor=colors.HexColor('#475569'), spaceAfter=6)
-
-    elements = [
-        Paragraph(company.company_name, title_style),
-        Paragraph(f'{company.tagline} | Haji Profile Export ({haji.formatted_serial})', sub_style),
-        Paragraph('1. Personal Information', sec_style),
-    ]
-
-    p_rows = [
-        ['Serial No.', haji.formatted_serial, 'Full Name', haji.display_name],
-        ['Date of Birth', haji.date_of_birth.strftime('%d-%b-%Y') if (can_sensitive and haji.date_of_birth) else ('Restricted' if not can_sensitive else '-'), 'Place of Birth', (haji.place_of_birth or '-') if can_sensitive else 'Restricted'],
-        ['Contact No.', haji.contact_number, 'Emergency Contact', haji.emergency_contact_number or '-'],
-        ['Formatted Address', haji.formatted_address.replace('\n', ', ') if can_sensitive else 'Restricted', '', ''],
-    ]
-    t1 = Table(p_rows, colWidths=[34*mm, 54*mm, 34*mm, 54*mm])
-    t1.setStyle(TableStyle([
-        ('BACKGROUND', (0, 0), (0, -1), colors.HexColor('#F1F5F9')),
-        ('BACKGROUND', (2, 0), (2, -1), colors.HexColor('#F1F5F9')),
-        ('FONTNAME', (0, 0), (0, -1), 'Helvetica-Bold'),
-        ('FONTNAME', (2, 0), (2, -1), 'Helvetica-Bold'),
-        ('FONTSIZE', (0, 0), (-1, -1), 8.5),
-        ('GRID', (0, 0), (-1, -1), 0.4, colors.HexColor('#CBD5E1')),
-        ('SPAN', (1, 3), (3, 3)),
-        ('TOPPADDING', (0, 0), (-1, -1), 5),
-        ('BOTTOMPADDING', (0, 0), (-1, -1), 5),
-    ]))
-    elements.append(t1)
-
-    elements.append(Paragraph('2. Passport Information', sec_style))
-    pp_status = haji.passport_status_info['label'] if can_sensitive else 'Restricted'
-    pp_rows = [
-        ['Passport No.', (haji.passport_number or '-') if can_sensitive else haji.masked_passport, 'Status', pp_status],
-        ['Date of Issue', haji.passport_issue_date.strftime('%d-%b-%Y') if (can_sensitive and haji.passport_issue_date) else ('Restricted' if not can_sensitive else '-'), 'Place of Issue', (haji.passport_issue_place or '-') if can_sensitive else 'Restricted'],
-        ['Date of Expiry', haji.passport_expiry_date.strftime('%d-%b-%Y') if (can_sensitive and haji.passport_expiry_date) else ('Restricted' if not can_sensitive else '-'), 'PAN / Aadhaar', f'{haji.pan_number or "-"} / {haji.masked_aadhaar}' if can_sensitive else f'{haji.masked_pan} / {haji.masked_aadhaar}'],
-    ]
-    t2 = Table(pp_rows, colWidths=[34*mm, 54*mm, 34*mm, 54*mm])
-    t2.setStyle(TableStyle([
-        ('BACKGROUND', (0, 0), (0, -1), colors.HexColor('#F1F5F9')),
-        ('BACKGROUND', (2, 0), (2, -1), colors.HexColor('#F1F5F9')),
-        ('FONTNAME', (0, 0), (0, -1), 'Helvetica-Bold'),
-        ('FONTNAME', (2, 0), (2, -1), 'Helvetica-Bold'),
-        ('FONTSIZE', (0, 0), (-1, -1), 8.5),
-        ('GRID', (0, 0), (-1, -1), 0.4, colors.HexColor('#CBD5E1')),
-        ('TOPPADDING', (0, 0), (-1, -1), 5),
-        ('BOTTOMPADDING', (0, 0), (-1, -1), 5),
-    ]))
-    elements.append(t2)
-
-    elements.append(Paragraph('3. Travel & Departure Information (Tentative)', sec_style))
-    tr_rows = [
-        ['Place of Departure', haji.departure_place or '-', 'Place of Arrival', haji.arrival_place or '-'],
-        ['Tentative Departure', haji.tentative_departure_date.strftime('%d-%b-%Y') if haji.tentative_departure_date else '-', 'Tentative Arrival', haji.tentative_arrival_date.strftime('%d-%b-%Y') if haji.tentative_arrival_date else '-'],
-    ]
-    t3 = Table(tr_rows, colWidths=[34*mm, 54*mm, 34*mm, 54*mm])
-    t3.setStyle(TableStyle([
-        ('BACKGROUND', (0, 0), (0, -1), colors.HexColor('#F1F5F9')),
-        ('BACKGROUND', (2, 0), (2, -1), colors.HexColor('#F1F5F9')),
-        ('FONTNAME', (0, 0), (0, -1), 'Helvetica-Bold'),
-        ('FONTNAME', (2, 0), (2, -1), 'Helvetica-Bold'),
-        ('FONTSIZE', (0, 0), (-1, -1), 8.5),
-        ('GRID', (0, 0), (-1, -1), 0.4, colors.HexColor('#CBD5E1')),
-        ('TOPPADDING', (0, 0), (-1, -1), 5),
-        ('BOTTOMPADDING', (0, 0), (-1, -1), 5),
-    ]))
-    elements.append(t3)
-
-    elements.append(Paragraph('4. Document Verification & Operational Status', sec_style))
-    chk_rows = [
-        ['Aadhaar Linked', haji.get_aadhaar_linked_status_display(), 'PAN Linked', haji.get_pan_linked_status_display()],
-        ['Vaccinated', 'Yes' if haji.is_vaccinated else 'No', 'Vaccination Date', haji.vaccination_date.strftime('%d-%b-%Y') if haji.vaccination_date else '-'],
-        ['Welcome Kit', 'Received' if haji.welcome_kit_received else 'Pending', 'Handed Over By', f'{haji.welcome_kit_handed_by or "-"} ({haji.welcome_kit_date.strftime("%d-%b-%Y") if haji.welcome_kit_date else "-"})'],
-    ]
-    t3b = Table(chk_rows, colWidths=[34*mm, 54*mm, 34*mm, 54*mm])
-    t3b.setStyle(TableStyle([
-        ('BACKGROUND', (0, 0), (0, -1), colors.HexColor('#F1F5F9')),
-        ('BACKGROUND', (2, 0), (2, -1), colors.HexColor('#F1F5F9')),
-        ('FONTNAME', (0, 0), (0, -1), 'Helvetica-Bold'),
-        ('FONTNAME', (2, 0), (2, -1), 'Helvetica-Bold'),
-        ('FONTSIZE', (0, 0), (-1, -1), 8.5),
-        ('GRID', (0, 0), (-1, -1), 0.4, colors.HexColor('#CBD5E1')),
-        ('TOPPADDING', (0, 0), (-1, -1), 5),
-        ('BOTTOMPADDING', (0, 0), (-1, -1), 5),
-    ]))
-    elements.append(t3b)
-
-    primary_b = bookings[0] if bookings else None
-    assigned_agent = primary_b.agent if (primary_b and primary_b.agent_id) else None
-    elements.append(Paragraph('5. Agent Information', sec_style))
-    ag_rows = [
-        [
-            'Agent Name',
-            f'{assigned_agent.name} ({assigned_agent.agent_id})' if assigned_agent else 'Not Assigned',
-            'Agent Contact',
-            assigned_agent.contact_number if assigned_agent else '-',
-        ],
-        [
-            'Agency / Office',
-            (assigned_agent.agency_name or '-') if assigned_agent else '-',
-            'Assignment Date',
-            primary_b.agent_assigned_at.strftime('%d-%b-%Y') if (primary_b and primary_b.agent_assigned_at) else '-',
-        ],
-    ]
-    t3c = Table(ag_rows, colWidths=[34*mm, 54*mm, 34*mm, 54*mm])
-    t3c.setStyle(TableStyle([
-        ('BACKGROUND', (0, 0), (0, -1), colors.HexColor('#F1F5F9')),
-        ('BACKGROUND', (2, 0), (2, -1), colors.HexColor('#F1F5F9')),
-        ('FONTNAME', (0, 0), (0, -1), 'Helvetica-Bold'),
-        ('FONTNAME', (2, 0), (2, -1), 'Helvetica-Bold'),
-        ('FONTSIZE', (0, 0), (-1, -1), 8.5),
-        ('GRID', (0, 0), (-1, -1), 0.4, colors.HexColor('#CBD5E1')),
-        ('TOPPADDING', (0, 0), (-1, -1), 5),
-        ('BOTTOMPADDING', (0, 0), (-1, -1), 5),
-    ]))
-    elements.append(t3c)
-
-    if bookings:
-        elements.append(Paragraph('6. Package & Financial Summary', sec_style))
-        b_rows = [['Package', 'Sharing', 'Agreement', 'Paid', 'Pending', 'Status']]
-        for b in bookings:
-            b_rows.append([
-                b.package_name_snapshot,
-                b.room_sharing,
-                format_indian_currency(b.agreement_amount).replace('₹', 'Rs. '),
-                format_indian_currency(b.total_paid).replace('₹', 'Rs. '),
-                format_indian_currency(b.pending_amount).replace('₹', 'Rs. '),
-                b.get_payment_status_display(),
-            ])
-        t4 = Table(b_rows, colWidths=[46*mm, 30*mm, 26*mm, 26*mm, 26*mm, 22*mm])
-        t4.setStyle(TableStyle([
-            ('BACKGROUND', (0, 0), (-1, 0), colors.HexColor('#0F3D7A')),
-            ('TEXTCOLOR', (0, 0), (-1, 0), colors.white),
-            ('FONTNAME', (0, 0), (-1, 0), 'Helvetica-Bold'),
-            ('FONTSIZE', (0, 0), (-1, -1), 8),
-            ('GRID', (0, 0), (-1, -1), 0.4, colors.HexColor('#CBD5E1')),
-            ('TOPPADDING', (0, 0), (-1, -1), 5),
-            ('BOTTOMPADDING', (0, 0), (-1, -1), 5),
-        ]))
-        elements.append(t4)
-
-    if transactions:
-        elements.append(Paragraph('7. Payment History', sec_style))
-        tx_rows = [['SR NO', 'Date', 'Mode', 'Reference', 'Amount', 'Status']]
-        for tx in transactions:
-            tx_rows.append([
-                f'#{tx.sr_no}',
-                tx.transaction_date.strftime('%d-%b-%Y'),
-                tx.payment_mode,
-                tx.reference_no or '-',
-                format_indian_currency(tx.amount).replace('₹', 'Rs. '),
-                tx.get_status_display(),
-            ])
-        t5 = Table(tx_rows, colWidths=[18*mm, 28*mm, 30*mm, 44*mm, 30*mm, 26*mm])
-        t5.setStyle(TableStyle([
-            ('BACKGROUND', (0, 0), (-1, 0), colors.HexColor('#0F3D7A')),
-            ('TEXTCOLOR', (0, 0), (-1, 0), colors.white),
-            ('FONTNAME', (0, 0), (-1, 0), 'Helvetica-Bold'),
-            ('FONTSIZE', (0, 0), (-1, -1), 8),
-            ('GRID', (0, 0), (-1, -1), 0.4, colors.HexColor('#CBD5E1')),
-            ('TOPPADDING', (0, 0), (-1, -1), 5),
-            ('BOTTOMPADDING', (0, 0), (-1, -1), 5),
-        ]))
-        elements.append(t5)
-
-    doc.build(elements)
-    buf.seek(0)
-    resp = HttpResponse(buf.getvalue(), content_type='application/pdf')
-    resp['Content-Disposition'] = f'inline; filename="{haji.formatted_serial}_profile.pdf"'
+    pdf_bytes = build_haji_profile_pdf_bytes(haji, request.user, doc_mode='profile')
+    disposition = 'attachment' if request.GET.get('download') == '1' else 'inline'
+    resp = HttpResponse(pdf_bytes, content_type='application/pdf')
+    resp['Content-Disposition'] = f'{disposition}; filename="{haji.formatted_serial}_profile.pdf"'
+    resp['X-Content-Type-Options'] = 'nosniff'
     return resp
+
+
+@login_required
+@xframe_options_sameorigin
+def haji_registration_pdf_view(request, pk):
+    """Generate official branded Haji Registration Details PDF."""
+    haji = get_object_or_404(Haji, pk=pk)
+    from reports.pdf_documents import build_haji_profile_pdf_bytes
+
+    pdf_bytes = build_haji_profile_pdf_bytes(haji, request.user, doc_mode='registration')
+    disposition = 'attachment' if request.GET.get('download') == '1' else 'inline'
+    resp = HttpResponse(pdf_bytes, content_type='application/pdf')
+    resp['Content-Disposition'] = f'{disposition}; filename="{haji.formatted_serial}_registration.pdf"'
+    resp['X-Content-Type-Options'] = 'nosniff'
+    return resp
+
+
+@login_required
+@xframe_options_sameorigin
+def haji_statement_pdf_view(request, pk):
+    """Generate official branded Payment Statement PDF for a Haji."""
+    haji = get_object_or_404(Haji, pk=pk)
+    from reports.pdf_documents import build_haji_statement_pdf_bytes
+
+    pdf_bytes = build_haji_statement_pdf_bytes(haji, request.user, outstanding_only=False)
+    disposition = 'attachment' if request.GET.get('download') == '1' else 'inline'
+    resp = HttpResponse(pdf_bytes, content_type='application/pdf')
+    resp['Content-Disposition'] = f'{disposition}; filename="{haji.formatted_serial}_payment_statement.pdf"'
+    resp['X-Content-Type-Options'] = 'nosniff'
+    return resp
+
+
+@login_required
+@xframe_options_sameorigin
+def haji_outstanding_pdf_view(request, pk):
+    """Generate official branded Outstanding Balance Statement PDF for a Haji."""
+    haji = get_object_or_404(Haji, pk=pk)
+    from reports.pdf_documents import build_haji_statement_pdf_bytes
+
+    pdf_bytes = build_haji_statement_pdf_bytes(haji, request.user, outstanding_only=True)
+    disposition = 'attachment' if request.GET.get('download') == '1' else 'inline'
+    resp = HttpResponse(pdf_bytes, content_type='application/pdf')
+    resp['Content-Disposition'] = f'{disposition}; filename="{haji.formatted_serial}_outstanding_balance.pdf"'
+    resp['X-Content-Type-Options'] = 'nosniff'
+    return resp
+
+
+@login_required
+def haji_pdf_preview_view(request, pk, doc_kind):
+    """Open any Haji PDF document inside the in-CRM PDF.js responsive previewer."""
+    haji = get_object_or_404(Haji, pk=pk)
+    url_map = {
+        'profile': ('Haji Complete Profile PDF', reverse('hajis:profile_pdf', kwargs={'pk': haji.pk})),
+        'registration': ('Haji Registration Details PDF', reverse('hajis:registration_pdf', kwargs={'pk': haji.pk})),
+        'statement': ('Official Payment Statement PDF', reverse('hajis:statement_pdf', kwargs={'pk': haji.pk})),
+        'outstanding': ('Outstanding Balance Statement PDF', reverse('hajis:outstanding_pdf', kwargs={'pk': haji.pk})),
+    }
+    title, pdf_url = url_map.get(doc_kind, url_map['profile'])
+    return render(
+        request,
+        'shared/pdf_viewer.html',
+        {
+            'doc_title': f'{title} — {haji.display_name}',
+            'doc_subtitle': f'Registration ID: {haji.formatted_serial} | Mobile: {haji.contact_number}',
+            'pdf_url': pdf_url,
+            'download_url': f'{pdf_url}?download=1',
+            'back_url': reverse('hajis:detail', kwargs={'pk': haji.pk}),
+            'active_nav': 'hajis',
+        },
+    )
 
 
 @login_required

@@ -17,9 +17,9 @@ class AgentChoiceField(forms.ModelChoiceField):
 class BookingForm(forms.ModelForm):
     agent = AgentChoiceField(
         queryset=Agent.objects.none(),
-        required=True,
-        empty_label='— Select Active Agent —',
-        label='Select Agent *',
+        required=False,
+        empty_label='— Optional: Select Active Agent —',
+        label='Select Agent (Optional)',
         widget=forms.Select(attrs={'class': 'md3-select', 'id': 'id_agent'}),
     )
     agent_contact_display = forms.CharField(

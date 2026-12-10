@@ -53,10 +53,31 @@
           <span>Edit Profile</span>
         </a>
         {% endif %}
-        <a href="{% url 'hajis:profile_pdf' haji.pk %}" target="_blank" class="md3-btn md3-btn-outlined">
-          <span class="material-symbols-outlined" style="font-size: 18px;">picture_as_pdf</span>
-          <span>Export PDF</span>
+        <a href="{% url 'hajis:pdf_preview' haji.pk 'profile' %}" class="md3-btn md3-btn-tonal">
+          <span class="material-symbols-outlined" style="font-size: 18px;">visibility</span>
+          <span>Preview PDF</span>
         </a>
+        <div class="btn-group">
+          <a href="{% url 'hajis:profile_pdf' haji.pk %}" target="_blank" class="md3-btn md3-btn-outlined">
+            <span class="material-symbols-outlined" style="font-size: 18px;">picture_as_pdf</span>
+            <span>Profile PDF</span>
+          </a>
+          <button type="button" class="md3-btn md3-btn-outlined dropdown-toggle dropdown-toggle-split" data-bs-toggle="dropdown" aria-expanded="false">
+            <span class="visually-hidden">Toggle PDF menu</span>
+          </button>
+          <ul class="dropdown-menu dropdown-menu-end small">
+            <li><a class="dropdown-item" href="{% url 'hajis:pdf_preview' haji.pk 'registration' %}">Preview Registration Details PDF</a></li>
+            <li><a class="dropdown-item" href="{% url 'hajis:registration_pdf' haji.pk %}?download=1">Download Registration PDF</a></li>
+            <li><a class="dropdown-item" href="{% url 'hajis:pdf_preview' haji.pk 'statement' %}">Preview Payment Statement PDF</a></li>
+            <li><a class="dropdown-item" href="{% url 'hajis:statement_pdf' haji.pk %}?download=1">Download Payment Statement PDF</a></li>
+            <li><a class="dropdown-item" href="{% url 'hajis:pdf_preview' haji.pk 'outstanding' %}">Preview Outstanding Balance PDF</a></li>
+            <li><a class="dropdown-item" href="{% url 'hajis:outstanding_pdf' haji.pk %}?download=1">Download Outstanding Balance PDF</a></li>
+            {% if primary_booking %}
+            <li><hr class="dropdown-divider"></li>
+            <li><a class="dropdown-item" href="{% url 'bookings:confirmation_pdf' primary_booking.pk %}" target="_blank">Booking Confirmation PDF</a></li>
+            {% endif %}
+          </ul>
+        </div>
         <a href="{% url 'hajis:print' haji.pk %}" target="_blank" class="md3-btn md3-btn-outlined">
           <span class="material-symbols-outlined" style="font-size: 18px;">print</span>
           <span>Print</span>
@@ -115,6 +136,10 @@
           <div class="col-6">
             <div class="text-muted">Emergency Contact</div>
             <div class="fw-semibold tabular-nums">{{ haji.emergency_contact_number|default:"—" }}</div>
+          </div>
+          <div class="col-12">
+            <div class="text-muted">Email Address</div>
+            <div class="fw-semibold">{% if request.user.can_view_sensitive_identity %}{{ haji.email|default:"—" }}{% else %}<span class="text-muted fst-italic">Restricted</span>{% endif %}</div>
           </div>
           <div class="col-6">
             <div class="text-muted">PAN Number</div>
@@ -623,6 +648,51 @@
       </div>
       {% endif %}
     </div>
+  </div>
+</div>
+
+<!-- MODEL AGREEMENTS FOR THIS HAJI -->
+<div class="md3-card mt-4">
+  <div class="md3-card-header flex-wrap gap-2">
+    <h3 class="md3-card-title">
+      <span class="material-symbols-outlined">description</span>
+      <span>Model Agreements</span>
+    </h3>
+    {% if request.user.can_manage_agreements %}
+    <a href="{% url 'agreements:upload' %}?haji={{ haji.pk }}" class="md3-btn md3-btn-sm md3-btn-tonal">
+      <span class="material-symbols-outlined" style="font-size: 17px;">upload_file</span>
+      <span>Upload Agreement PDF</span>
+    </a>
+    {% endif %}
+  </div>
+  <div class="table-responsive">
+    <table class="table table-sm table-hover align-middle mb-0 small">
+      <thead class="table-light">
+        <tr><th>Agreement ID</th><th>Title</th><th>Agreement No</th><th>Date</th><th>Status</th><th class="text-end">Actions</th></tr>
+      </thead>
+      <tbody>
+        {% for agr in agreements %}
+        <tr>
+          <td class="fw-bold tabular-nums"><a href="{% url 'agreements:detail' agr.pk %}">{{ agr.agreement_id }}</a></td>
+          <td>{{ agr.title }}</td>
+          <td class="tabular-nums">{{ agr.agreement_number }}</td>
+          <td class="tabular-nums">{{ agr.agreement_date|date:"d M Y" }}</td>
+          <td><span class="md3-badge {{ agr.status_badge_class }}">{{ agr.status }}</span></td>
+          <td class="text-end">
+            <div class="d-inline-flex gap-1">
+              <a href="{% url 'agreements:preview' agr.pk %}" class="btn btn-sm btn-outline-primary">Preview</a>
+              <a href="{% url 'agreements:file' agr.pk %}?download=1" class="btn btn-sm btn-outline-secondary">Download</a>
+              {% if request.user.can_share_agreements %}
+              <a href="{% url 'agreements:share_email' agr.pk %}" class="btn btn-sm btn-outline-success">Email</a>
+              {% endif %}
+            </div>
+          </td>
+        </tr>
+        {% empty %}
+        <tr><td colspan="6" class="text-center py-3 text-muted">No Model Agreements uploaded for this Haji yet.</td></tr>
+        {% endfor %}
+      </tbody>
+    </table>
   </div>
 </div>
 {% endblock %}

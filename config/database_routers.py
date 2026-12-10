@@ -12,6 +12,7 @@ TENANT_APP_LABELS = {
     'bookings',
     'payments',
     'documents',
+    'agreements',
     'bulk_imports',
     'reports',
     'audit',

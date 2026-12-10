@@ -198,7 +198,7 @@ def build_sample_xlsx_response() -> HttpResponse:
     instructions = [
         'Al-Muqaddas CRM — Bulk Haji Import Template Guidelines',
         '1. Use "Haji Import Sheet" for importing all Haji details in one file (CSV also supported).',
-        '2. Mandatory fields (*) on every row: Full Name, Contact Number, Passport Number, PAN Number, Aadhaar Number, Assigned Agent.',
+        '2. Mandatory fields (*) on every row: Full Name, Contact Number, Passport Number, and Package (or Batch Default Package). PAN, Aadhaar, Email, and Agent are optional.',
         '3. Row 3 contains a sample [EXAMPLE - AUTO SKIPPED] record. Do not keep your real data inside the example tag — add your rows below Row 3.',
         '4. Refer to the "Active Agents & Packages" tab for exact Agent Codes / Names and Package Names configured in your company.',
         '5. Duplicate Contact Number, Passport Number, PAN Number, or Aadhaar Number (inside file or in CRM) are automatically flagged and skipped.',

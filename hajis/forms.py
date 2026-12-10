@@ -143,6 +143,12 @@ class HajiRegistrationForm(forms.Form):
         label='Emergency Contact Number',
         widget=forms.TextInput(attrs={'class': 'md3-input', 'placeholder': 'Family / emergency phone'}),
     )
+    email = forms.EmailField(
+        max_length=254,
+        required=False,
+        label='Email Address',
+        widget=forms.EmailInput(attrs={'class': 'md3-input', 'placeholder': 'e.g. haji@example.com'}),
+    )
 
     # Structured Address Fields
     house_number = forms.CharField(
@@ -231,29 +237,95 @@ class HajiRegistrationForm(forms.Form):
     )
     pan_number = forms.CharField(
         max_length=15,
-        required=True,
-        label='PAN Number *',
+        required=False,
+        label='PAN Number',
         widget=forms.TextInput(
             attrs={
                 'class': 'md3-input text-uppercase',
                 'id': 'id_pan_number',
                 'data-unique-field': 'pan_number',
-                'placeholder': 'e.g. ABCDE1234F',
+                'placeholder': 'e.g. ABCDE1234F (Optional)',
             }
         ),
     )
+    pan_holder_name = forms.CharField(
+        max_length=200,
+        required=False,
+        label='Name as per PAN Card',
+        widget=forms.TextInput(attrs={'class': 'md3-input', 'placeholder': 'Optional'}),
+    )
+    pan_father_name = forms.CharField(
+        max_length=200,
+        required=False,
+        label="Father's Name as per PAN",
+        widget=forms.TextInput(attrs={'class': 'md3-input', 'placeholder': 'Optional'}),
+    )
+    pan_dob = forms.DateField(
+        required=False,
+        label='Date of Birth as per PAN',
+        widget=forms.DateInput(attrs={'class': 'md3-input', 'type': 'date'}),
+    )
+    pan_verification_status = forms.ChoiceField(
+        required=False,
+        choices=(('', '— Select Status —'), ('Pending', 'Pending'), ('Verified', 'Verified'), ('Not Applicable', 'Not Applicable')),
+        label='PAN Verification Status',
+        widget=forms.Select(attrs={'class': 'md3-select'}),
+    )
+    pan_document = forms.FileField(
+        required=False,
+        label='PAN Card Front (PDF / Image)',
+        widget=forms.ClearableFileInput(attrs={'class': 'md3-file-input', 'accept': '.jpg,.jpeg,.png,.webp,.pdf'}),
+    )
     aadhaar_number = forms.CharField(
         max_length=16,
-        required=True,
-        label='Aadhaar Number *',
+        required=False,
+        label='Aadhaar Number',
         widget=forms.TextInput(
             attrs={
                 'class': 'md3-input',
                 'id': 'id_aadhaar_number',
                 'data-unique-field': 'aadhaar_number',
-                'placeholder': '12-digit Aadhaar number',
+                'placeholder': '12-digit Aadhaar number (Optional)',
             }
         ),
+    )
+    aadhaar_holder_name = forms.CharField(
+        max_length=200,
+        required=False,
+        label='Name as per Aadhaar',
+        widget=forms.TextInput(attrs={'class': 'md3-input', 'placeholder': 'Optional'}),
+    )
+    aadhaar_dob = forms.DateField(
+        required=False,
+        label='Date of Birth as per Aadhaar',
+        widget=forms.DateInput(attrs={'class': 'md3-input', 'type': 'date'}),
+    )
+    aadhaar_gender = forms.ChoiceField(
+        required=False,
+        choices=(('', '— Select Gender —'), ('Male', 'Male'), ('Female', 'Female'), ('Other', 'Other')),
+        label='Gender as per Aadhaar',
+        widget=forms.Select(attrs={'class': 'md3-select'}),
+    )
+    aadhaar_address = forms.CharField(
+        required=False,
+        label='Address as per Aadhaar',
+        widget=forms.Textarea(attrs={'class': 'md3-input', 'rows': 2, 'placeholder': 'Optional full address on Aadhaar'}),
+    )
+    aadhaar_verification_status = forms.ChoiceField(
+        required=False,
+        choices=(('', '— Select Status —'), ('Pending', 'Pending'), ('Verified', 'Verified'), ('Not Applicable', 'Not Applicable')),
+        label='Aadhaar Verification Status',
+        widget=forms.Select(attrs={'class': 'md3-select'}),
+    )
+    aadhaar_front_document = forms.FileField(
+        required=False,
+        label='Aadhaar Front (PDF / Image)',
+        widget=forms.ClearableFileInput(attrs={'class': 'md3-file-input', 'accept': '.jpg,.jpeg,.png,.webp,.pdf'}),
+    )
+    aadhaar_back_document = forms.FileField(
+        required=False,
+        label='Aadhaar Back (PDF / Image)',
+        widget=forms.ClearableFileInput(attrs={'class': 'md3-file-input', 'accept': '.jpg,.jpeg,.png,.webp,.pdf'}),
     )
 
     # Travel & Departure Information (Tentative)
@@ -337,12 +409,12 @@ class HajiRegistrationForm(forms.Form):
         widget=forms.Textarea(attrs={'class': 'md3-input', 'rows': 2, 'placeholder': 'Kit items / branch handover note...'}),
     )
 
-    # Agent Information
+    # Agent Information (Optional)
     agent = AgentChoiceField(
         queryset=Agent.objects.none(),
-        required=True,
-        empty_label='— Select Active Agent —',
-        label='Select Agent *',
+        required=False,
+        empty_label='— Optional: Select Active Agent —',
+        label='Select Agent (Optional)',
         widget=forms.Select(attrs={'class': 'md3-select', 'id': 'id_agent'}),
     )
     agent_contact_display = forms.CharField(
@@ -471,6 +543,7 @@ class HajiRegistrationForm(forms.Form):
                 'parent_spouse_name': haji_instance.parent_spouse_name,
                 'contact_number': haji_instance.contact_number,
                 'emergency_contact_number': haji_instance.emergency_contact_number,
+                'email': haji_instance.email,
                 'house_number': haji_instance.house_number,
                 'floor_number': haji_instance.floor_number,
                 'street_building': haji_instance.street_building,
@@ -485,7 +558,16 @@ class HajiRegistrationForm(forms.Form):
                 'passport_issue_place': haji_instance.passport_issue_place,
                 'passport_expiry_date': haji_instance.passport_expiry_date,
                 'pan_number': haji_instance.pan_number,
+                'pan_holder_name': haji_instance.pan_holder_name,
+                'pan_father_name': haji_instance.pan_father_name,
+                'pan_dob': haji_instance.pan_dob,
+                'pan_verification_status': haji_instance.pan_verification_status,
                 'aadhaar_number': haji_instance.decrypted_aadhaar or haji_instance.aadhaar_number,
+                'aadhaar_holder_name': haji_instance.aadhaar_holder_name,
+                'aadhaar_dob': haji_instance.aadhaar_dob,
+                'aadhaar_gender': haji_instance.aadhaar_gender,
+                'aadhaar_address': haji_instance.aadhaar_address,
+                'aadhaar_verification_status': haji_instance.aadhaar_verification_status,
                 'departure_place': haji_instance.departure_place,
                 'arrival_place': haji_instance.arrival_place,
                 'tentative_departure_date': haji_instance.tentative_departure_date,
@@ -623,7 +705,10 @@ class HajiRegistrationForm(forms.Form):
         file_fields = [
             ('photo', True),
             ('passport_document', False),
+            ('pan_document', False),
             ('aadhaar_document', False),
+            ('aadhaar_front_document', False),
+            ('aadhaar_back_document', False),
             ('vaccination_certificate', False),
             ('payment_receipt_document', False),
             ('other_document', False),

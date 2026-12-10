@@ -1,0 +1,66 @@
+{% extends 'base.html' %}
+{% block title %}Model Agreement Reports — {{ crm_company_name }}{% endblock %}
+{% block page_heading %}Model Agreements Report{% endblock %}
+
+{% block content %}
+<div class="row g-3 mb-4">
+  <div class="col-6 col-md-2"><div class="md3-card h-100"><div class="md3-card-body py-2 px-3"><div class="text-muted small">Total</div><div class="h4 fw-bold mb-0 tabular-nums">{{ counts.total }}</div></div></div></div>
+  <div class="col-6 col-md-2"><div class="md3-card h-100"><div class="md3-card-body py-2 px-3"><div class="text-muted small">Uploaded</div><div class="h4 fw-bold text-primary mb-0 tabular-nums">{{ counts.uploaded }}</div></div></div></div>
+  <div class="col-6 col-md-2"><div class="md3-card h-100"><div class="md3-card-body py-2 px-3"><div class="text-muted small">Draft</div><div class="h4 fw-bold text-secondary mb-0 tabular-nums">{{ counts.draft }}</div></div></div></div>
+  <div class="col-6 col-md-2"><div class="md3-card h-100"><div class="md3-card-body py-2 px-3"><div class="text-muted small">Shared</div><div class="h4 fw-bold text-success mb-0 tabular-nums">{{ counts.shared }}</div></div></div></div>
+  <div class="col-6 col-md-2"><div class="md3-card h-100"><div class="md3-card-body py-2 px-3"><div class="text-muted small">Revised</div><div class="h4 fw-bold text-warning-emphasis mb-0 tabular-nums">{{ counts.revised }}</div></div></div></div>
+  <div class="col-6 col-md-2"><div class="md3-card h-100"><div class="md3-card-body py-2 px-3"><div class="text-muted small">Archived</div><div class="h4 fw-bold text-danger mb-0 tabular-nums">{{ counts.archived }}</div></div></div></div>
+</div>
+
+<div class="md3-card">
+  <div class="md3-card-header flex-wrap gap-2">
+    <h2 class="md3-card-title">
+      <span class="material-symbols-outlined">assessment</span>
+      <span>Agreement Report &amp; Exports</span>
+    </h2>
+    <div class="d-flex flex-wrap gap-2">
+      <a href="?{{ request.GET.urlencode }}&export=excel" class="md3-btn md3-btn-sm md3-btn-tonal">Export Excel</a>
+      <a href="?{{ request.GET.urlencode }}&export=pdf" target="_blank" class="md3-btn md3-btn-sm md3-btn-primary">Export PDF</a>
+    </div>
+  </div>
+  <div class="md3-card-body border-bottom">
+    <form method="get" class="row g-2 align-items-end">
+      <div class="col-12 col-md-3"><label class="md3-field-label">Search</label><input type="text" name="q" value="{{ filters.q }}" class="md3-input" placeholder="Haji / Reg No / AGR"></div>
+      <div class="col-6 col-md-2">
+        <label class="md3-field-label">Status</label>
+        <select name="status" class="md3-select">
+          <option value="">All</option>
+          {% for code, label in status_choices %}<option value="{{ code }}" {% if filters.status == code %}selected{% endif %}>{{ label }}</option>{% endfor %}
+        </select>
+      </div>
+      <div class="col-6 col-md-2"><label class="md3-field-label">Agreement Date From</label><input type="date" name="agreement_from" value="{{ filters.agreement_from }}" class="md3-input"></div>
+      <div class="col-6 col-md-2"><label class="md3-field-label">Agreement Date To</label><input type="date" name="agreement_to" value="{{ filters.agreement_to }}" class="md3-input"></div>
+      <div class="col-6 col-md-2"><label class="md3-field-label">Uploaded From</label><input type="date" name="uploaded_from" value="{{ filters.uploaded_from }}" class="md3-input"></div>
+      <div class="col-12 col-md-1"><button type="submit" class="md3-btn md3-btn-sm md3-btn-tonal w-100">Apply</button></div>
+    </form>
+  </div>
+  <div class="table-responsive">
+    <table class="table table-sm table-hover align-middle mb-0 small">
+      <thead class="table-light">
+        <tr><th>Agreement ID</th><th>Haji Name</th><th>Reg No</th><th>Agreement No</th><th>Title</th><th>Agreement Date</th><th>Status</th><th>Uploaded Date</th></tr>
+      </thead>
+      <tbody>
+        {% for a in agreements %}
+        <tr>
+          <td class="fw-bold tabular-nums"><a href="{% url 'agreements:detail' a.pk %}">{{ a.agreement_id }}</a></td>
+          <td>{{ a.haji.display_name }}</td>
+          <td class="tabular-nums">{{ a.haji_registration_number }}</td>
+          <td class="tabular-nums">{{ a.agreement_number }}</td>
+          <td>{{ a.title }}</td>
+          <td class="tabular-nums">{{ a.agreement_date|date:"d M Y" }}</td>
+          <td><span class="md3-badge {{ a.status_badge_class }}">{{ a.status }}</span></td>
+          <td class="tabular-nums">{{ a.created_at|date:"d M Y" }}</td>
+        </tr>
+        {% empty %}
+        <tr><td colspan="8" class="text-center py-4 text-muted">No agreements found for the selected filters.</td></tr>
+        {% endfor %}
+      </tbody>
+    </table>
+  </div>
+</div>
+{% endblock %}

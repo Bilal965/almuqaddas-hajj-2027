@@ -372,19 +372,29 @@ class HajiModuleTests(MultiTenantTestCase):
         self.assertEqual(dup_passport.status_code, 200)
         self.assertIn(DUPLICATE_PASSPORT_MSG, dup_passport.context['form'].errors['passport_number'])
 
-        # 5. Missing mandatory identity/contact/agent fields must fail
-        missing_agent = self.client.post(
+        # 5. Registration without Agent, PAN, and Aadhaar succeeds (all three are optional); missing Contact fails
+        optional_res = self.client.post(
             reverse('hajis:create'),
             self._valid_haji_payload(
                 agent='',
                 contact_number='+91 9820055505',
                 passport_number='M1111115',
-                pan_number='XYZAB1234G',
-                aadhaar_number='888877776663',
+                pan_number='',
+                aadhaar_number='',
             ),
         )
-        self.assertEqual(missing_agent.status_code, 200)
-        self.assertIn('agent', missing_agent.context['form'].errors)
+        self.assertEqual(optional_res.status_code, 302)
+        self.assertIsNone(Haji.objects.get(passport_number='M1111115').assigned_agent)
+
+        missing_contact = self.client.post(
+            reverse('hajis:create'),
+            self._valid_haji_payload(
+                contact_number='',
+                passport_number='M1111116',
+            ),
+        )
+        self.assertEqual(missing_contact.status_code, 200)
+        self.assertIn('contact_number', missing_contact.context['form'].errors)
 
     def test_edit_haji_allows_own_values_reassignment_audit_and_redaction(self):
         self.client.force_login(self.booking_staff)

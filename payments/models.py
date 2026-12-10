@@ -5,7 +5,8 @@ from decimal import Decimal
 from django.conf import settings
 from django.core.validators import MinValueValidator
 from django.db import models, transaction
-from django.db.models import Max
+from django.db.models import Max, Sum
+from django.db.models.functions import Coalesce
 from django.utils import timezone
 from tenant_core.state import tenant_media_relpath
 
@@ -150,6 +151,12 @@ class PaymentReceipt(models.Model):
         related_name='uploaded_receipts',
     )
     uploaded_at = models.DateTimeField(auto_now_add=True)
+    # Historical payment breakdown snapshot captured at receipt creation (never altered by future payments)
+    snapshot_package_amount = models.DecimalField(max_digits=12, decimal_places=2, null=True, blank=True)
+    snapshot_previous_paid = models.DecimalField(max_digits=12, decimal_places=2, null=True, blank=True)
+    snapshot_current_amount = models.DecimalField(max_digits=12, decimal_places=2, null=True, blank=True)
+    snapshot_total_received = models.DecimalField(max_digits=12, decimal_places=2, null=True, blank=True)
+    snapshot_remaining_balance = models.DecimalField(max_digits=12, decimal_places=2, null=True, blank=True)
 
     class Meta:
         ordering = ['-uploaded_at']
@@ -159,6 +166,22 @@ class PaymentReceipt(models.Model):
             sr = self.transaction.sr_no if self.transaction_id else 0
             yr = timezone.localdate().year
             self.receipt_number = f'AMT-{yr}-{sr:05d}'
+        if self.transaction_id and self.snapshot_current_amount is None:
+            txn = self.transaction
+            booking = txn.booking
+            prior_paid = (
+                booking.transactions.filter(status='SUCCESS', sr_no__lt=txn.sr_no)
+                .aggregate(total=Coalesce(Sum('amount'), Decimal('0.00')))['total']
+                or Decimal('0.00')
+            )
+            curr = txn.amount if txn.status == 'SUCCESS' else Decimal('0.00')
+            tot_rec = (prior_paid + curr).quantize(Decimal('0.01'))
+            pkg_amt = booking.agreement_amount
+            self.snapshot_package_amount = pkg_amt
+            self.snapshot_previous_paid = Decimal(prior_paid).quantize(Decimal('0.01'))
+            self.snapshot_current_amount = Decimal(txn.amount).quantize(Decimal('0.01'))
+            self.snapshot_total_received = tot_rec
+            self.snapshot_remaining_balance = (pkg_amt - tot_rec).quantize(Decimal('0.01'))
         super().save(*args, **kwargs)
 
     def __str__(self):

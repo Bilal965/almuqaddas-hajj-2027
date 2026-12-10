@@ -138,6 +138,42 @@
   </div>
 </div>
 
+<!-- Model Agreements Statistics Panel -->
+<div class="md3-card mb-4">
+  <div class="md3-card-header py-2 px-3">
+    <h2 class="md3-card-title" style="font-size: 14.5px;">
+      <span class="material-symbols-outlined" style="font-size: 19px;">description</span>
+      <span>Model Agreements Overview</span>
+    </h2>
+    <div class="d-flex gap-2">
+      <a href="{% url 'agreements:reports' %}" class="small fw-semibold text-decoration-none">Agreement Reports</a>
+      <a href="{% url 'agreements:list' %}" class="small fw-semibold text-decoration-none">Manage All</a>
+    </div>
+  </div>
+  <div class="md3-card-body py-3">
+    <div class="d-flex flex-wrap gap-2">
+      <a href="{% url 'agreements:list' %}" class="text-decoration-none md3-badge badge-neutral py-2 px-3">
+        <span>Total Agreements: <strong class="tabular-nums">{{ agreement_stats.total }}</strong></span>
+      </a>
+      <a href="{% url 'agreements:list' %}?status=Uploaded" class="text-decoration-none md3-badge badge-overpaid py-2 px-3">
+        <span>Uploaded: <strong class="tabular-nums">{{ agreement_stats.uploaded }}</strong></span>
+      </a>
+      <a href="{% url 'agreements:list' %}?status=Draft" class="text-decoration-none md3-badge badge-neutral py-2 px-3">
+        <span>Draft: <strong class="tabular-nums">{{ agreement_stats.draft }}</strong></span>
+      </a>
+      <a href="{% url 'agreements:list' %}?status=Shared" class="text-decoration-none md3-badge badge-paid py-2 px-3">
+        <span>Shared: <strong class="tabular-nums">{{ agreement_stats.shared }}</strong></span>
+      </a>
+      <a href="{% url 'agreements:list' %}?status=Revised" class="text-decoration-none md3-badge badge-partial py-2 px-3">
+        <span>Revised: <strong class="tabular-nums">{{ agreement_stats.revised }}</strong></span>
+      </a>
+      <a href="{% url 'agreements:list' %}?status=Archived" class="text-decoration-none md3-badge badge-unpaid py-2 px-3">
+        <span>Archived: <strong class="tabular-nums">{{ agreement_stats.archived }}</strong></span>
+      </a>
+    </div>
+  </div>
+</div>
+
 <!-- Chart.js Analytics Row -->
 {{ chart_payload|json_script:"dashboard-chart-data" }}
 <div class="row g-3 mb-4">

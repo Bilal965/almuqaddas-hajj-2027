@@ -319,6 +319,12 @@
                   {{ form.emergency_contact_number }}
                   {% for err in form.emergency_contact_number.errors %}<div class="md3-error-text">{{ err }}</div>{% endfor %}
                 </div>
+
+                <div class="col-12 col-sm-6">
+                  <label for="{{ form.email.id_for_label }}" class="md3-field-label">{{ form.email.label }}</label>
+                  {{ form.email }}
+                  {% for err in form.email.errors %}<div class="md3-error-text">{{ err }}</div>{% endfor %}
+                </div>
               </div>
             </div>
           </div>
@@ -399,6 +405,32 @@
                   {{ form.aadhaar_number }}
                   <div class="md3-unique-feedback small mt-1" id="feedback_id_aadhaar_number"></div>
                   {% for err in form.aadhaar_number.errors %}<div class="md3-error-text">{{ err }}</div>{% endfor %}
+                </div>
+
+                <!-- Optional Extended PAN & Aadhaar Metadata -->
+                <div class="col-12 pt-2 border-top">
+                  <button class="md3-btn md3-btn-sm md3-btn-tonal" type="button" data-bs-toggle="collapse" data-bs-target="#optionalPanAadhaarCollapse">
+                    Optional PAN &amp; Aadhaar Extra Details / Front-Back Uploads
+                  </button>
+                  <div class="collapse mt-3" id="optionalPanAadhaarCollapse">
+                    <div class="row g-3 p-3 rounded-3 border" style="background: var(--md-sys-color-surface-container);">
+                      <div class="col-12"><strong class="small text-muted">PAN CARD DETAILS (ALL OPTIONAL)</strong></div>
+                      <div class="col-12 col-sm-6"><label class="md3-field-label">{{ form.pan_holder_name.label }}</label>{{ form.pan_holder_name }}</div>
+                      <div class="col-12 col-sm-6"><label class="md3-field-label">{{ form.pan_father_name.label }}</label>{{ form.pan_father_name }}</div>
+                      <div class="col-12 col-sm-4"><label class="md3-field-label">{{ form.pan_dob.label }}</label>{{ form.pan_dob }}</div>
+                      <div class="col-12 col-sm-4"><label class="md3-field-label">{{ form.pan_verification_status.label }}</label>{{ form.pan_verification_status }}</div>
+                      <div class="col-12 col-sm-4"><label class="md3-field-label">{{ form.pan_document.label }}</label>{{ form.pan_document }}{% for err in form.pan_document.errors %}<div class="md3-error-text">{{ err }}</div>{% endfor %}</div>
+
+                      <div class="col-12 pt-2 border-top"><strong class="small text-muted">AADHAAR DETAILS (ALL OPTIONAL)</strong></div>
+                      <div class="col-12 col-sm-6"><label class="md3-field-label">{{ form.aadhaar_holder_name.label }}</label>{{ form.aadhaar_holder_name }}</div>
+                      <div class="col-12 col-sm-3"><label class="md3-field-label">{{ form.aadhaar_dob.label }}</label>{{ form.aadhaar_dob }}</div>
+                      <div class="col-12 col-sm-3"><label class="md3-field-label">{{ form.aadhaar_gender.label }}</label>{{ form.aadhaar_gender }}</div>
+                      <div class="col-12 col-sm-4"><label class="md3-field-label">{{ form.aadhaar_verification_status.label }}</label>{{ form.aadhaar_verification_status }}</div>
+                      <div class="col-12 col-sm-4"><label class="md3-field-label">{{ form.aadhaar_front_document.label }}</label>{{ form.aadhaar_front_document }}{% for err in form.aadhaar_front_document.errors %}<div class="md3-error-text">{{ err }}</div>{% endfor %}</div>
+                      <div class="col-12 col-sm-4"><label class="md3-field-label">{{ form.aadhaar_back_document.label }}</label>{{ form.aadhaar_back_document }}{% for err in form.aadhaar_back_document.errors %}<div class="md3-error-text">{{ err }}</div>{% endfor %}</div>
+                      <div class="col-12"><label class="md3-field-label">{{ form.aadhaar_address.label }}</label>{{ form.aadhaar_address }}</div>
+                    </div>
+                  </div>
                 </div>
 
                 <!-- Critical Identity Confirmation Gate -->

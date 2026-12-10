@@ -78,6 +78,7 @@ TENANT_APPS = [
     'bookings',
     'payments',
     'documents',
+    'agreements',
     'bulk_imports',
     'reports',
     'audit',

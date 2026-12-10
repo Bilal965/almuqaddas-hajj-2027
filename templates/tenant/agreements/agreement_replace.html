@@ -1,0 +1,39 @@
+{% extends 'base.html' %}
+{% block title %}Replace PDF — {{ agreement.agreement_id }} — {{ crm_company_name }}{% endblock %}
+{% block page_heading %}Replace Agreement PDF — {{ agreement.agreement_id }}{% endblock %}
+
+{% block content %}
+<div class="md3-card" style="max-width: 720px;">
+  <div class="md3-card-header">
+    <h2 class="md3-card-title">
+      <span class="material-symbols-outlined">upload_file</span>
+      <span>Replace Existing PDF with Revised PDF</span>
+    </h2>
+    <a href="{% url 'agreements:detail' agreement.pk %}" class="md3-btn md3-btn-sm md3-btn-outlined">Back</a>
+  </div>
+  <div class="md3-card-body">
+    <div class="p-3 rounded-3 border mb-3 small" style="background: var(--md-sys-color-surface-container);">
+      <div><strong>Agreement:</strong> {{ agreement.agreement_id }} — {{ agreement.title }}</div>
+      <div><strong>Haji:</strong> {{ agreement.haji.display_name }} ({{ agreement.haji_registration_number }})</div>
+      <div><strong>Current File:</strong> {{ agreement.original_filename }}</div>
+    </div>
+    <form method="post" enctype="multipart/form-data">
+      {% csrf_token %}
+      <div class="mb-3">
+        <label class="md3-field-label">{{ form.pdf_file.label }} *</label>
+        {{ form.pdf_file }}
+        {% for err in form.pdf_file.errors %}<div class="md3-error-text">{{ err }}</div>{% endfor %}
+      </div>
+      <div class="mb-4">
+        <label class="md3-field-label">{{ form.revision_notes.label }}</label>
+        {{ form.revision_notes }}
+        {% for err in form.revision_notes.errors %}<div class="md3-error-text">{{ err }}</div>{% endfor %}
+      </div>
+      <div class="d-flex justify-content-end gap-2">
+        <a href="{% url 'agreements:detail' agreement.pk %}" class="md3-btn md3-btn-outlined">Cancel</a>
+        <button type="submit" class="md3-btn md3-btn-primary">Upload Revised PDF</button>
+      </div>
+    </form>
+  </div>
+</div>
+{% endblock %}

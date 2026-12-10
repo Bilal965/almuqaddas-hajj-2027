@@ -1,0 +1,28 @@
+{% extends 'base.html' %}
+{% block title %}Delete Agreement {{ agreement.agreement_id }} — {{ crm_company_name }}{% endblock %}
+{% block page_heading %}Confirm Agreement Deletion{% endblock %}
+
+{% block content %}
+<div class="md3-card border border-2 border-danger" style="max-width: 640px;">
+  <div class="md3-card-header">
+    <h2 class="md3-card-title text-danger">
+      <span class="material-symbols-outlined">delete_forever</span>
+      <span>Delete Model Agreement {{ agreement.agreement_id }}?</span>
+    </h2>
+  </div>
+  <div class="md3-card-body">
+    <p class="mb-3">Are you sure you want to delete this Model Agreement? This action will be recorded in the audit log.</p>
+    <div class="p-3 rounded-3 border mb-4 small" style="background: var(--md-sys-color-surface-container);">
+      <div><strong>Title:</strong> {{ agreement.title }}</div>
+      <div><strong>Agreement Number:</strong> {{ agreement.agreement_number }}</div>
+      <div><strong>Haji:</strong> {{ agreement.haji.display_name }} ({{ agreement.haji_registration_number }})</div>
+      <div><strong>File:</strong> {{ agreement.original_filename }}</div>
+    </div>
+    <form method="post" class="d-flex justify-content-end gap-2">
+      {% csrf_token %}
+      <a href="{% url 'agreements:detail' agreement.pk %}" class="md3-btn md3-btn-outlined">Cancel</a>
+      <button type="submit" class="md3-btn md3-btn-primary bg-danger border-danger">Confirm Delete</button>
+    </form>
+  </div>
+</div>
+{% endblock %}

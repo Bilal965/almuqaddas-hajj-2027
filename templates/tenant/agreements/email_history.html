@@ -1,0 +1,65 @@
+{% extends 'base.html' %}
+{% block title %}Agreement Email Share History — {{ crm_company_name }}{% endblock %}
+{% block page_heading %}Model Agreement &amp; Receipt Email Share History{% endblock %}
+
+{% block content %}
+<div class="md3-card">
+  <div class="md3-card-header flex-wrap gap-2">
+    <h2 class="md3-card-title">
+      <span class="material-symbols-outlined">mark_email_read</span>
+      <span>Email Delivery History</span>
+    </h2>
+    <form method="get" class="d-flex flex-wrap gap-2">
+      <input type="text" name="q" value="{{ q }}" class="md3-input form-control-sm" placeholder="Agreement ID, Haji, Recipient..." style="width: 240px;">
+      <select name="status" class="md3-select form-select-sm" style="width: 140px;">
+        <option value="">All Statuses</option>
+        {% for code, label in status_choices %}
+        <option value="{{ code }}" {% if status == code %}selected{% endif %}>{{ label }}</option>
+        {% endfor %}
+      </select>
+      <button type="submit" class="md3-btn md3-btn-sm md3-btn-tonal">Filter</button>
+    </form>
+  </div>
+
+  <div class="table-responsive">
+    <table class="table table-hover align-middle mb-0 small">
+      <thead class="table-light">
+        <tr>
+          <th>Ref / Agreement ID</th>
+          <th>Haji Name</th>
+          <th>Recipient Email</th>
+          <th>CC</th>
+          <th>Sent By</th>
+          <th>Sent Date &amp; Time</th>
+          <th>Status</th>
+          <th>Failure Reason</th>
+        </tr>
+      </thead>
+      <tbody>
+        {% for log in page_obj %}
+        <tr>
+          <td class="fw-bold tabular-nums">
+            {% if log.agreement %}
+              <a href="{% url 'agreements:detail' log.agreement.pk %}">{{ log.agreement_code }}</a>
+            {% else %}
+              {{ log.agreement_code|default:"—" }}
+            {% endif %}
+          </td>
+          <td>{{ log.haji_name|default:"—" }}</td>
+          <td>{{ log.recipient_email }}</td>
+          <td>{{ log.cc_emails|default:"—" }}</td>
+          <td>{{ log.sent_by.display_name|default:"—" }}</td>
+          <td class="tabular-nums">{{ log.sent_at|date:"d M Y, H:i" }}</td>
+          <td>
+            <span class="md3-badge {% if log.status == 'Sent' %}badge-paid{% elif log.status == 'Failed' %}badge-unpaid{% else %}badge-neutral{% endif %}">{{ log.status }}</span>
+          </td>
+          <td class="text-danger">{{ log.failure_reason|default:"—" }}</td>
+        </tr>
+        {% empty %}
+        <tr><td colspan="8" class="text-center py-4 text-muted">No email sharing records found.</td></tr>
+        {% endfor %}
+      </tbody>
+    </table>
+  </div>
+</div>
+{% endblock %}

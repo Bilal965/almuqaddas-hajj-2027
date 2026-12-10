@@ -50,8 +50,6 @@ def _import_single_row(row_obj: BulkImportRow, batch: BulkImportBatch, actor_use
     agent = Agent.objects.filter(pk=agent_id, is_active=True).first() if agent_id else None
     package = Package.objects.filter(pk=package_id, is_active=True).first() if package_id else None
 
-    if not agent:
-        raise ValueError('Mandatory active Agent could not be resolved.')
     if not package:
         raise ValueError('Mandatory active Package could not be resolved.')
 
@@ -67,6 +65,7 @@ def _import_single_row(row_obj: BulkImportRow, batch: BulkImportBatch, actor_use
         nationality=payload.get('nationality', '') or 'Indian',
         contact_number=payload.get('contact_number', ''),
         emergency_contact_number=payload.get('emergency_contact_number', ''),
+        email=payload.get('email', ''),
         house_number=payload.get('house_number', ''),
         floor_number=payload.get('floor_number', ''),
         street_building=payload.get('street_building', ''),
@@ -126,7 +125,7 @@ def _import_single_row(row_obj: BulkImportRow, batch: BulkImportBatch, actor_use
         haji=haji,
         package=package,
         agent=agent,
-        agent_assigned_at=timezone.now(),
+        agent_assigned_at=timezone.now() if agent else None,
         package_name_snapshot=package.name,
         package_rate_snapshot=package.standard_rate,
         agreement_amount=agreement_dec,
