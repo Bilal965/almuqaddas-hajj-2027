@@ -91,6 +91,38 @@
             <div class="col-6 col-sm-4"><label class="md3-field-label">Upload Limit (MB)</label>{{ form.max_upload_mb }}</div>
             <div class="col-6 col-sm-4"><label class="md3-field-label">Max Bulk Import Rows</label>{{ form.max_bulk_import_rows }}</div>
           </div>
+
+          <div class="mt-4 pt-3 border-top">
+            <h3 class="h6 fw-bold mb-3 d-flex align-items-center gap-2">
+              <span class="material-symbols-outlined" style="font-size: 18px;">verified_user</span>
+              <span>Passport Validation Settings</span>
+            </h3>
+            <div class="row g-2 small">
+              <div class="col-12">
+                <label class="d-flex align-items-center gap-2 fw-semibold" style="cursor: pointer;">
+                  {{ form.passport_strict_validation }}
+                  <span>Enable strict Indian passport format validation</span>
+                </label>
+              </div>
+              <div class="col-12 col-sm-6">
+                <label class="d-flex align-items-center gap-2" style="cursor: pointer;">
+                  {{ form.passport_allow_old_format }}
+                  <span>Support Old Format (1 letter + 7 digits, e.g. <code>V2792612</code>)</span>
+                </label>
+              </div>
+              <div class="col-12 col-sm-6">
+                <label class="d-flex align-items-center gap-2" style="cursor: pointer;">
+                  {{ form.passport_allow_new_format }}
+                  <span>Support New Format (2 letters + 6 digits, e.g. <code>VA792612</code>)</span>
+                </label>
+              </div>
+              <div class="col-12 mt-2">
+                <label class="md3-field-label">Custom Accepted Passport Regex Patterns (Optional)</label>
+                {{ form.passport_custom_patterns }}
+                {% for err in form.passport_custom_patterns.errors %}<div class="md3-error-text">{{ err }}</div>{% endfor %}
+              </div>
+            </div>
+          </div>
           <div class="d-flex justify-content-end mt-4 pt-3 border-top">
             <button type="submit" class="md3-btn md3-btn-primary">
               <span class="material-symbols-outlined" style="font-size: 18px;">save</span>

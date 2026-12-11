@@ -304,7 +304,11 @@ document.addEventListener('DOMContentLoaded', () => {
     const runFieldUniqueCheck = (inputEl) => {
       const fieldName = inputEl.dataset.uniqueField;
       if (!fieldName || !validateUrl) return;
-      const val = (inputEl.value || '').trim();
+      let val = (inputEl.value || '').trim();
+      if (fieldName === 'passport_number' && val) {
+        val = val.replace(/\s+/g, '').toUpperCase();
+        inputEl.value = val;
+      }
       const feedbackEl = document.getElementById(`feedback_${inputEl.id}`);
       if (!val) {
         if (feedbackEl) {
@@ -313,6 +317,26 @@ document.addEventListener('DOMContentLoaded', () => {
         }
         inputEl.classList.remove('is-invalid', 'is-valid');
         return;
+      }
+
+      // Immediate client-side Passport format validation using server-configured rules
+      if (fieldName === 'passport_number' && inputEl.dataset.passportRules) {
+        try {
+          const rules = JSON.parse(inputEl.dataset.passportRules);
+          const countryVal = (countryInput ? countryInput.value : 'India').trim().toLowerCase();
+          const isIndia = !countryVal || countryVal === 'india' || countryVal === 'in';
+          const patterns = isIndia ? (rules.patterns || []) : ['^[A-Z0-9]{6,15}$'];
+          const matched = patterns.some((pat) => new RegExp(pat, 'i').test(val));
+          if (!matched) {
+            inputEl.classList.remove('is-valid');
+            inputEl.classList.add('is-invalid');
+            if (feedbackEl) {
+              feedbackEl.className = 'md3-unique-feedback small mt-1 text-danger fw-semibold';
+              feedbackEl.textContent = rules.error_message || 'Invalid Passport number format.';
+            }
+            return;
+          }
+        } catch (err) {}
       }
 
       fetch(validateUrl, {

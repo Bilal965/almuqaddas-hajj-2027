@@ -480,3 +480,140 @@ class HajiModuleTests(MultiTenantTestCase):
             self.assertEqual(haji2.pan_number, 'ABCDE5555F')
             self.assertRedirects(resp2, reverse('hajis:detail', kwargs={'pk': haji2.pk}))
 
+    def test_old_and_new_indian_passport_formats_across_registration_edit_settings_import_and_ocr(self):
+        """Both Old (V2792612) and New (VA792612) formats work across Registration, Edit, Admin Settings, Bulk Import, and OCR."""
+        from django.core.files.uploadedfile import SimpleUploadedFile
+        from django.test import override_settings
+        from accounts.models import CompanySettings
+        from bulk_imports.models import BulkImportBatch
+        from documents.ocr.parsers import extract_passport_front
+        from documents.ocr.providers import OCRLine
+
+        self.client.force_login(self.booking_staff)
+
+        # 1. Registration with Old format (lowercase + spaces -> normalized uppercase) & New format (lowercase -> normalized uppercase)
+        r_old = self.client.post(
+            reverse('hajis:create'),
+            self._valid_haji_payload(
+                full_name='OldFormat Haji',
+                contact_number='+91 9820010001',
+                passport_number=' v 2792612 ',
+                pan_number='',
+                aadhaar_number='',
+            ),
+        )
+        h_old = Haji.objects.get(passport_number='V2792612')
+        self.assertRedirects(r_old, reverse('hajis:detail', kwargs={'pk': h_old.pk}))
+
+        r_new = self.client.post(
+            reverse('hajis:create'),
+            self._valid_haji_payload(
+                full_name='NewFormat Haji',
+                contact_number='+91 9820010002',
+                passport_number='va792612',
+                pan_number='',
+                aadhaar_number='',
+            ),
+        )
+        h_new = Haji.objects.get(passport_number='VA792612')
+        self.assertRedirects(r_new, reverse('hajis:detail', kwargs={'pk': h_new.pk}))
+
+        # 2. Editing retains own passport number without duplicate error
+        edit_own = self.client.post(
+            reverse('hajis:edit', kwargs={'pk': h_new.pk}),
+            self._valid_haji_payload(
+                full_name='NewFormat Edited',
+                contact_number='+91 9820010002',
+                passport_number=' VA792612 ',
+                pan_number='',
+                aadhaar_number='',
+            ),
+        )
+        self.assertRedirects(edit_own, reverse('hajis:detail', kwargs={'pk': h_new.pk}))
+        h_new.refresh_from_db()
+        self.assertEqual(h_new.full_name, 'NewFormat Edited')
+
+        # 3. AJAX endpoint accepts both V2792612 (unused test variation V2792613) and VA792613, rejects invalid format
+        ajax_url = reverse('hajis:validate_unique_ajax')
+        self.assertTrue(
+            self.client.post(
+                ajax_url,
+                data='{"field":"passport_number","value":"v2792613","country":"India"}',
+                content_type='application/json',
+            ).json()['valid']
+        )
+        self.assertTrue(
+            self.client.post(
+                ajax_url,
+                data='{"field":"passport_number","value":"va792613","country":"India"}',
+                content_type='application/json',
+            ).json()['valid']
+        )
+        self.assertFalse(
+            self.client.post(
+                ajax_url,
+                data='{"field":"passport_number","value":"123","country":"India"}',
+                content_type='application/json',
+            ).json()['valid']
+        )
+
+        # 4. OCR extraction extracts both Old (V2792612) and New (va 792612 -> VA792612)
+        f_old, _, _ = extract_passport_front([OCRLine(text='Passport No: V2792612', confidence=0.95)])
+        f_new, _, _ = extract_passport_front([OCRLine(text='Passport No: va 792612', confidence=0.95)])
+        self.assertEqual(f_old.get('passport_number'), 'V2792612')
+        self.assertEqual(f_new.get('passport_number'), 'VA792612')
+
+        # 5. Bulk CSV Import accepts both V2792619 (Old) and VA792619 (New)
+        with override_settings(BULK_IMPORT_SYNC=True):
+            csv_bytes = (
+                'Full Name,Mobile,Passport No,Package\n'
+                'Import Old,9820010011,v2792619,Deluxe Long Package\n'
+                'Import New,9820010012,va792619,Deluxe Long Package\n'
+            ).encode('utf-8')
+            up = self.client.post(
+                reverse('bulk_imports:upload'),
+                {'import_file': SimpleUploadedFile('passports.csv', csv_bytes)},
+            )
+            self.assertEqual(up.status_code, 302)
+            batch = BulkImportBatch.objects.order_by('-id').first()
+            self.assertEqual(batch.ready_count, 2)
+            self.client.post(
+                reverse('bulk_imports:preview', args=[batch.pk]),
+                {'action': 'confirm_import', 'confirm_checkbox': '1'},
+            )
+            self.assertTrue(Haji.objects.filter(passport_number='V2792619').exists())
+            self.assertTrue(Haji.objects.filter(passport_number='VA792619').exists())
+
+        # 6. Admin Settings toggles control format enforcement cleanly while preserving existing rows
+        cfg = CompanySettings.get_solo()
+        cfg.passport_allow_old_format = False
+        cfg.passport_allow_new_format = True
+        cfg.save()
+        bad_old = self.client.post(
+            ajax_url,
+            data='{"field":"passport_number","value":"V2792699","country":"India"}',
+            content_type='application/json',
+        ).json()
+        self.assertFalse(bad_old['valid'])
+        self.assertIn('New', bad_old['message'])
+
+        # Custom pattern works & strict=False relaxes Indian format validation
+        cfg.passport_custom_patterns = r'^IND[0-9]{5}$'
+        cfg.save()
+        self.assertTrue(
+            self.client.post(
+                ajax_url,
+                data='{"field":"passport_number","value":"ind12345","country":"India"}',
+                content_type='application/json',
+            ).json()['valid']
+        )
+        cfg.passport_strict_validation = False
+        cfg.save()
+        self.assertTrue(
+            self.client.post(
+                ajax_url,
+                data='{"field":"passport_number","value":"V2792699","country":"India"}',
+                content_type='application/json',
+            ).json()['valid']
+        )
+

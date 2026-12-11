@@ -279,12 +279,21 @@ def extract_passport_front(lines: list[OCRLine]) -> tuple[dict, dict, str]:
         fields.update(mrz_res.get('fields', {}))
         confs.update(mrz_res.get('confidences', {}))
 
-    # Visual Inspection Zone fallback & enrichment
+    # Visual Inspection Zone fallback & enrichment (Old: V2792612, New: VA792612, lowercase/spaced tolerant)
     if 'passport_number' not in fields:
-        pp, c = _find_line_and_conf(lines, r'\b([A-Z]\d{7}|[A-Z]{1,2}\d{6,8})\b')
-        if pp:
-            fields['passport_number'] = pp.upper()
-            confs['passport_number'] = round(min(0.86, c), 3)
+        pp_lbl, c_lbl = _extract_label_next_line(lines, (r'^Passport\s*(?:No|Number)\.?[:.\-]?\s*(.*)$',))
+        lbl_cleaned = re.sub(r'\s+', '', pp_lbl or '').upper()
+        if re.match(r'^(?:[A-Z]{2}\d{6}|[A-Z]\d{7}|[A-Z0-9]{6,15})$', lbl_cleaned):
+            fields['passport_number'] = lbl_cleaned
+            confs['passport_number'] = round(min(0.90, c_lbl or 0.85), 3)
+        else:
+            pp, c = _find_line_and_conf(
+                lines,
+                r'\b([A-Za-z]{2}\s?\d{6}|[A-Za-z]\s?\d{7}|[A-Za-z]{1,2}\d{6,8})\b',
+            )
+            if pp:
+                fields['passport_number'] = re.sub(r'\s+', '', pp).upper()
+                confs['passport_number'] = round(min(0.86, c), 3)
 
     if 'surname' not in fields:
         val, c = _extract_label_next_line(lines, (r'^Surname(?:\s*/.*)?[:.\-]?\s*(.*)$',))

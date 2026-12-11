@@ -1,5 +1,7 @@
 """Modular OCR extraction pipeline, duplicate checking, extraction history, and privacy redaction."""
 import logging
+import re
+from django.core.exceptions import ValidationError
 from django.db.models import Q
 from django.urls import reverse
 from django.utils import timezone
@@ -66,13 +68,21 @@ def check_ocr_duplicates(fields: dict, exclude_haji_id=None, country: str = 'Ind
             norm_pp = normalize_passport(raw_pp, country=country or 'India')
             p_hash = compute_sensitive_hash(norm_pp)
             hit = qs.filter(Q(passport_hash=p_hash) | Q(passport_number__iexact=norm_pp)).first()
-        except Exception:
-            hit = qs.filter(passport_number__iexact=raw_pp).first()
-        if hit:
-            warnings['passport_number'] = _build_hit(
-                hit,
-                f'Duplicate passport number detected. {DUPLICATE_PASSPORT_MSG}',
-            )
+            if hit:
+                warnings['passport_number'] = _build_hit(
+                    hit,
+                    f'Duplicate passport number detected. {DUPLICATE_PASSPORT_MSG}',
+                )
+        except ValidationError as exc:
+            msg = exc.messages[0] if hasattr(exc, 'messages') and exc.messages else str(exc)
+            warnings['passport_number'] = {'message': msg}
+            clean_raw_pp = re.sub(r'\s+', '', raw_pp).upper()
+            hit = qs.filter(passport_number__iexact=clean_raw_pp).first()
+            if hit:
+                warnings['passport_number'] = _build_hit(
+                    hit,
+                    f'{msg} Duplicate passport number detected. {DUPLICATE_PASSPORT_MSG}',
+                )
 
     raw_pan = (fields.get('pan_number') or '').strip()
     if raw_pan:
@@ -177,6 +187,16 @@ def run_document_ocr(doc_id: int, force: bool = False, provider_name: str | None
             fields, confs, full_addr = extract_aadhaar_back(all_lines)
         else:
             fields, confs, full_addr = {}, {}, ''
+
+        if fields.get('passport_number'):
+            cleaned_pp = re.sub(r'\s+', '', str(fields['passport_number'])).upper()
+            try:
+                fields['passport_number'] = normalize_passport(
+                    cleaned_pp,
+                    country=fields.get('nationality') or 'India',
+                )
+            except Exception:
+                fields['passport_number'] = cleaned_pp
 
         safe_json, sensitive_json = _mask_sensitive_for_json(fields)
 

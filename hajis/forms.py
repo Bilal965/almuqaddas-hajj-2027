@@ -18,6 +18,7 @@ from hajis.validators import (
     DUPLICATE_PAN_MSG,
     DUPLICATE_PASSPORT_MSG,
     compute_sensitive_hash,
+    get_passport_frontend_rules,
     normalize_aadhaar,
     normalize_pan,
     normalize_passport,
@@ -215,7 +216,7 @@ class HajiRegistrationForm(forms.Form):
                 'class': 'md3-input text-uppercase',
                 'id': 'id_passport_number',
                 'data-unique-field': 'passport_number',
-                'placeholder': 'e.g. Z1234567',
+                'placeholder': 'e.g. V2792612 or VA792612',
             }
         ),
     )
@@ -510,6 +511,9 @@ class HajiRegistrationForm(forms.Form):
         self.booking_instance = booking_instance
         self.user = user
         super().__init__(*args, **kwargs)
+        self.fields['passport_number'].widget.attrs['data-passport-rules'] = json.dumps(
+            get_passport_frontend_rules()
+        )
 
         active_qs = Package.objects.filter(is_active=True)
         if booking_instance and booking_instance.package_id:

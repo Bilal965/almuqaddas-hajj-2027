@@ -1,5 +1,7 @@
 """Forms for authentication, user management, and white-label company admin panel."""
+import re
 from django import forms
+from django.core.exceptions import ValidationError
 from django.contrib.auth import get_user_model
 from django.contrib.auth.forms import PasswordChangeForm, PasswordResetForm, SetPasswordForm
 from accounts.models import CompanySettings
@@ -147,9 +149,11 @@ class CompanySettingsForm(forms.ModelForm):
             # Document & Invoice Settings
             'invoice_logo', 'receipt_logo', 'invoice_header', 'receipt_header',
             'authorized_company_details', 'bank_details', 'receipt_footer_note', 'pdf_branding_note',
-            # System Settings
+            # System & Passport Settings
             'default_currency', 'date_format', 'time_zone', 'financial_year', 'default_country',
             'max_upload_mb', 'max_bulk_import_rows',
+            'passport_strict_validation', 'passport_allow_old_format',
+            'passport_allow_new_format', 'passport_custom_patterns',
         ]
         widgets = {
             'company_name': forms.TextInput(attrs={'class': 'md3-input'}),
@@ -189,7 +193,26 @@ class CompanySettingsForm(forms.ModelForm):
             'default_country': forms.TextInput(attrs={'class': 'md3-input'}),
             'max_upload_mb': forms.NumberInput(attrs={'class': 'md3-input', 'min': '1', 'max': '20'}),
             'max_bulk_import_rows': forms.NumberInput(attrs={'class': 'md3-input', 'min': '50', 'max': '50000'}),
+            'passport_strict_validation': forms.CheckboxInput(attrs={'class': 'md3-checkbox'}),
+            'passport_allow_old_format': forms.CheckboxInput(attrs={'class': 'md3-checkbox'}),
+            'passport_allow_new_format': forms.CheckboxInput(attrs={'class': 'md3-checkbox'}),
+            'passport_custom_patterns': forms.TextInput(attrs={
+                'class': 'md3-input',
+                'placeholder': 'Optional comma-separated regexes, e.g. ^[A-Z]{2}[0-9]{7}$',
+            }),
         }
+
+    def clean_passport_custom_patterns(self):
+        raw = (self.cleaned_data.get('passport_custom_patterns') or '').strip()
+        if not raw:
+            return ''
+        parts = [p.strip() for p in raw.split(',') if p.strip()]
+        for pat in parts:
+            try:
+                re.compile(pat)
+            except re.error as exc:
+                raise ValidationError(f'Invalid regex pattern "{pat}": {exc}')
+        return ', '.join(parts)
 
     def clean(self):
         cleaned = super().clean()

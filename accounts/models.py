@@ -241,6 +241,17 @@ class CompanySettings(models.Model):
     max_upload_mb = models.PositiveIntegerField(default=5)
     max_bulk_import_rows = models.PositiveIntegerField(default=2000)
 
+    # E. Passport Validation Settings
+    passport_strict_validation = models.BooleanField(default=True)
+    passport_allow_old_format = models.BooleanField(default=True)
+    passport_allow_new_format = models.BooleanField(default=True)
+    passport_custom_patterns = models.CharField(
+        max_length=255,
+        blank=True,
+        default='',
+        help_text='Optional comma-separated regex patterns (e.g. ^[A-Z]{2}[0-9]{6}$)',
+    )
+
     updated_at = models.DateTimeField(auto_now=True)
 
     class Meta:
