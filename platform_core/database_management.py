@@ -10,6 +10,7 @@ from django.db import connections
 from django.utils import timezone
 
 from platform_core.crypto import decrypt_secret
+from platform_core.db_safety import verify_sqlite_file
 from platform_core.models import PlatformAuditLog, PlatformBackupRecord
 from tenant_core.state import use_tenant
 
@@ -22,10 +23,11 @@ def _validate_db_identifier(ident):
     return ident
 
 
-def ensure_tenant_connection(company):
+def ensure_tenant_connection(company, allow_missing=False):
     """
     Register a tenant's isolated database connection dynamically in django.db.connections.databases.
     Never hardcodes tenant databases in settings.py and never accepts untrusted user parameters.
+    Refuses to bind a READY SQLite tenant whose database file is missing or empty.
     """
     db_cfg = company.db_config
     if not db_cfg.is_active:
@@ -39,6 +41,19 @@ def ensure_tenant_connection(company):
         if db_cfg.db_engine == db_cfg.ENGINE_POSTGRESQL
         else str(settings.TENANT_DB_DIR / f'{db_name}.sqlite3')
     )
+    if (
+        db_cfg.db_engine != db_cfg.ENGINE_POSTGRESQL
+        and not allow_missing
+        and company.provisioning_status == company.PROVISION_READY
+        and getattr(settings, 'STRICT_SQLITE_EXISTENCE_CHECK', True)
+        and not getattr(settings, 'ALLOW_DB_INIT', False)
+    ):
+        verify_sqlite_file(
+            expected_name,
+            label=f'Tenant "{company.slug}" database',
+            run_quick_check=False,
+        )
+
     if alias in connections.databases:
         if connections.databases[alias].get('NAME') == expected_name:
             return alias
@@ -195,7 +210,7 @@ def drop_physical_tenant_database(db_cfg):
 
 def run_tenant_migrations(company):
     """Apply all tenant-level Django migrations to the company's dedicated database."""
-    alias = ensure_tenant_connection(company)
+    alias = ensure_tenant_connection(company, allow_missing=True)
     with use_tenant(company, alias):
         call_command('migrate', database=alias, interactive=False, verbosity=0)
     return alias
@@ -283,7 +298,7 @@ def restore_tenant_database(backup_record, admin_user=None):
     """Restore an isolated tenant database from a verified backup record."""
     company = backup_record.company
     db_cfg = company.db_config
-    alias = ensure_tenant_connection(company)
+    alias = ensure_tenant_connection(company, allow_missing=True)
     src_path = backup_record.file_path
     if not os.path.exists(src_path):
         raise FileNotFoundError('Backup file not found on disk.')

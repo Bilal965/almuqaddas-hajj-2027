@@ -354,3 +354,80 @@ class PlatformMultiTenantIsolationTests(MultiTenantTestCase):
             )
             self.assertEqual(post_res.status_code, 302)
             self.assertEqual(post_res['Location'], '/')
+
+    def test_sqlite_safety_guards_prevent_silent_empty_db_creation_and_verify_external_paths(self):
+        import io
+        import tempfile
+        from pathlib import Path
+        from django.core.management import call_command
+        from platform_core.checks import check_persistent_storage_separation
+        from platform_core.database_management import close_tenant_connection, ensure_tenant_connection
+        from platform_core.db_safety import DatabaseIntegrityError, verify_runtime_databases, verify_sqlite_file
+
+        # 1. Missing SQLite file must raise DatabaseIntegrityError and NEVER create a 0-byte file
+        missing_path = Path(self._tmp_dir) / 'missing_tenant.sqlite3'
+        self.assertFalse(missing_path.exists())
+        with self.assertRaises(DatabaseIntegrityError):
+            verify_sqlite_file(missing_path, label='Missing Tenant DB', run_quick_check=True)
+        self.assertFalse(missing_path.exists())
+
+        # 2. Empty 0-byte file must be rejected
+        empty_path = Path(self._tmp_dir) / 'empty.sqlite3'
+        empty_path.write_bytes(b'')
+        with self.assertRaises(DatabaseIntegrityError):
+            verify_sqlite_file(empty_path, label='Empty DB')
+
+        # 3. ensure_tenant_connection refuses to open/create a missing READY tenant DB
+        db_cfg = self.company.db_config
+        alias = db_cfg.db_alias
+        actual_file = Path(self._tmp_dir) / f'{db_cfg.db_name}.sqlite3'
+        moved_file = Path(self._tmp_dir) / f'{db_cfg.db_name}.sqlite3.bak'
+        close_tenant_connection(alias)
+        actual_file.rename(moved_file)
+        try:
+            with self.assertRaises(DatabaseIntegrityError):
+                ensure_tenant_connection(self.company)
+            self.assertFalse(actual_file.exists())
+        finally:
+            moved_file.rename(actual_file)
+            ensure_tenant_connection(self.company)
+
+        # 4. verify_runtime_databases & verify_databases management command succeed on healthy DBs
+        report = verify_runtime_databases(check_tenants=True, run_quick_check=True)
+        self.assertEqual(len(report['tenants']), 1)
+        out = io.StringIO()
+        call_command('verify_databases', '--quick-check', stdout=out)
+        self.assertIn('Tenant [testagency] OK', out.getvalue())
+
+        # 5. migrate_tenants command backs up and migrates cleanly
+        mig_out = io.StringIO()
+        call_command('migrate_tenants', stdout=mig_out)
+        self.assertIn('Backed up [testagency]', mig_out.getvalue())
+        self.assertIn('Migrated tenant [testagency]', mig_out.getvalue())
+
+        # 6. Deploy check warns if production paths sit inside BASE_DIR, and clears when external
+        from django.conf import settings as dj_settings
+        with override_settings(
+            DEBUG=False,
+            ALLOW_IN_REPO_DATA=False,
+            MASTER_DB_PATH=dj_settings.BASE_DIR / 'master_db.sqlite3',
+            TENANT_DB_DIR=dj_settings.BASE_DIR / 'tenant_dbs',
+            MEDIA_ROOT=dj_settings.BASE_DIR / 'media' / 'private',
+            LOGS_DIR=dj_settings.BASE_DIR / 'logs',
+            BACKUP_DIR=dj_settings.BASE_DIR / 'backups',
+        ):
+            warns = check_persistent_storage_separation(None)
+            self.assertGreaterEqual(len(warns), 4)
+
+        with tempfile.TemporaryDirectory() as ext_root:
+            ext = Path(ext_root)
+            with override_settings(
+                DEBUG=False,
+                ALLOW_IN_REPO_DATA=False,
+                MASTER_DB_PATH=ext / 'databases' / 'master_db.sqlite3',
+                TENANT_DB_DIR=ext / 'databases' / 'tenants',
+                MEDIA_ROOT=ext / 'media',
+                LOGS_DIR=ext / 'logs',
+                BACKUP_DIR=ext / 'backups',
+            ):
+                self.assertEqual(check_persistent_storage_separation(None), [])

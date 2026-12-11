@@ -141,6 +141,41 @@ TEMPLATES = [
 WSGI_APPLICATION = 'config.wsgi.application'
 ASGI_APPLICATION = 'config.asgi.application'
 
+# Persistent Application Data Root (set outside Git repo on servers, e.g. /home/USER/appdata/SR-CRM)
+def _resolve_storage_path(env_keys, default_path):
+    if isinstance(env_keys, str):
+        env_keys = (env_keys,)
+    for key in env_keys:
+        raw = os.environ.get(key, '').strip()
+        if raw:
+            p = Path(raw)
+            return p if p.is_absolute() else (BASE_DIR / p)
+    return default_path
+
+
+_raw_app_data_dir = os.environ.get('APP_DATA_DIR', '').strip()
+if _raw_app_data_dir:
+    _ad = Path(_raw_app_data_dir)
+    APP_DATA_DIR = _ad if _ad.is_absolute() else (BASE_DIR / _ad)
+else:
+    APP_DATA_DIR = None
+
+MASTER_DB_PATH = _resolve_storage_path(
+    ('MASTER_DB_PATH', 'DB_PATH'),
+    (APP_DATA_DIR / 'databases' / 'master_db.sqlite3') if APP_DATA_DIR else (BASE_DIR / 'master_db.sqlite3'),
+)
+TENANT_DB_DIR = _resolve_storage_path(
+    'TENANT_DB_DIR',
+    (APP_DATA_DIR / 'databases' / 'tenants') if APP_DATA_DIR else (BASE_DIR / 'tenant_dbs'),
+)
+BACKUP_DIR = _resolve_storage_path(
+    'BACKUP_DIR',
+    (APP_DATA_DIR / 'backups') if APP_DATA_DIR else (BASE_DIR / 'backups'),
+)
+ALLOW_DB_INIT = os.environ.get('ALLOW_DB_INIT', 'False').strip().lower() in ('1', 'true', 'yes')
+ALLOW_IN_REPO_DATA = os.environ.get('ALLOW_IN_REPO_DATA', 'False').strip().lower() in ('1', 'true', 'yes')
+STRICT_SQLITE_EXISTENCE_CHECK = os.environ.get('STRICT_SQLITE_EXISTENCE_CHECK', 'True').strip().lower() in ('1', 'true', 'yes')
+
 # Master Database Configuration (stores Platform Admins, Companies, Tenant DB Configs, Domains, Subscriptions)
 DB_ENGINE = os.environ.get('DB_ENGINE', 'sqlite').strip().lower()
 
@@ -157,25 +192,18 @@ if DB_ENGINE == 'postgresql':
         }
     }
 else:
+    MASTER_DB_PATH.parent.mkdir(parents=True, exist_ok=True)
     DATABASES = {
         'default': {
             'ENGINE': 'django.db.backends.sqlite3',
-            'NAME': BASE_DIR / 'master_db.sqlite3',
+            'NAME': MASTER_DB_PATH,
         }
     }
 
 DATABASE_ROUTERS = ['config.database_routers.TenantDatabaseRouter']
 
-# Directory for tenant SQLite databases (always resolved to an absolute path) & backups
-_raw_tenant_dir = os.environ.get('TENANT_DB_DIR', '').strip()
-if _raw_tenant_dir:
-    _td = Path(_raw_tenant_dir)
-    TENANT_DB_DIR = _td if _td.is_absolute() else (BASE_DIR / _td)
-else:
-    TENANT_DB_DIR = BASE_DIR / 'tenant_dbs'
 TENANT_DB_DIR.mkdir(parents=True, exist_ok=True)
-BACKUP_DIR = BASE_DIR / 'backups'
-BACKUP_DIR.mkdir(exist_ok=True)
+BACKUP_DIR.mkdir(parents=True, exist_ok=True)
 TENANT_DB_ENGINE = os.environ.get('TENANT_DB_ENGINE', '').strip().lower()
 
 AUTH_USER_MODEL = 'accounts.CustomUser'
@@ -209,8 +237,12 @@ STORAGES = {
     },
 }
 
-# Private Media Storage (Tenant-isolated folders inside media/private/tenants/<slug>/)
-MEDIA_ROOT = BASE_DIR / 'media' / 'private'
+# Private Media Storage (Tenant-isolated folders inside <MEDIA_ROOT>/tenants/<slug>/)
+MEDIA_ROOT = _resolve_storage_path(
+    'MEDIA_ROOT',
+    (APP_DATA_DIR / 'media') if APP_DATA_DIR else (BASE_DIR / 'media' / 'private'),
+)
+MEDIA_ROOT.mkdir(parents=True, exist_ok=True)
 MEDIA_URL = '/protected-media/'
 
 DEFAULT_AUTO_FIELD = 'django.db.models.BigAutoField'
@@ -270,8 +302,11 @@ EMAIL_HOST_USER = os.environ.get('EMAIL_HOST_USER', '')
 EMAIL_HOST_PASSWORD = os.environ.get('EMAIL_HOST_PASSWORD', '')
 DEFAULT_FROM_EMAIL = os.environ.get('DEFAULT_FROM_EMAIL', 'Platform Support <noreply@localhost>')
 
-LOGS_DIR = BASE_DIR / 'logs'
-LOGS_DIR.mkdir(exist_ok=True)
+LOGS_DIR = _resolve_storage_path(
+    'LOGS_DIR',
+    (APP_DATA_DIR / 'logs') if APP_DATA_DIR else (BASE_DIR / 'logs'),
+)
+LOGS_DIR.mkdir(parents=True, exist_ok=True)
 
 LOGGING = {
     'version': 1,
