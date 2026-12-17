@@ -599,23 +599,13 @@
                 </div>
 
                 <div class="col-12 pt-2 border-top">
-                  <label class="d-flex align-items-center gap-2 fw-semibold mb-2" style="cursor: pointer;">
-                    {{ form.welcome_kit_received }}
-                    <span>D. Welcome Kit Received?</span>
-                  </label>
-                  <div class="row g-2">
-                    <div class="col-12 col-sm-5">
-                      <label class="md3-field-label">Received Date</label>
-                      {{ form.welcome_kit_date }}
-                    </div>
-                    <div class="col-12 col-sm-7">
-                      <label class="md3-field-label">Handed Over By (Staff Name)</label>
-                      {{ form.welcome_kit_handed_by }}
-                    </div>
-                    <div class="col-12">
-                      <label class="md3-field-label">Welcome Kit Remarks</label>
-                      {{ form.welcome_kit_remarks }}
-                    </div>
+                  <div class="small fw-semibold mb-1">D. Welcome Kit Handover</div>
+                  <div class="alert alert-info py-2 px-3 small mb-2">
+                    Welcome Kit delivery is verified via real-time SMS OTP on the Haji Profile after registration.
+                  </div>
+                  <div>
+                    <label class="md3-field-label">Welcome Kit Remarks (Optional)</label>
+                    {{ form.welcome_kit_remarks }}
                   </div>
                 </div>
               </div>

@@ -154,6 +154,11 @@ class CompanySettingsForm(forms.ModelForm):
             'max_upload_mb', 'max_bulk_import_rows',
             'passport_strict_validation', 'passport_allow_old_format',
             'passport_allow_new_format', 'passport_custom_patterns',
+            # Welcome Kit OTP & SMS Settings
+            'welcome_kit_otp_expiry_minutes', 'welcome_kit_otp_max_attempts',
+            'welcome_kit_otp_resend_cooldown_seconds', 'welcome_kit_otp_rate_limit_window_minutes',
+            'welcome_kit_otp_max_requests_per_window', 'welcome_kit_sms_sender_id',
+            'welcome_kit_sms_template_id',
         ]
         widgets = {
             'company_name': forms.TextInput(attrs={'class': 'md3-input'}),
@@ -200,6 +205,13 @@ class CompanySettingsForm(forms.ModelForm):
                 'class': 'md3-input',
                 'placeholder': 'Optional comma-separated regexes, e.g. ^[A-Z]{2}[0-9]{7}$',
             }),
+            'welcome_kit_otp_expiry_minutes': forms.NumberInput(attrs={'class': 'md3-input', 'min': '1', 'max': '30'}),
+            'welcome_kit_otp_max_attempts': forms.NumberInput(attrs={'class': 'md3-input', 'min': '1', 'max': '15'}),
+            'welcome_kit_otp_resend_cooldown_seconds': forms.NumberInput(attrs={'class': 'md3-input', 'min': '15', 'max': '300'}),
+            'welcome_kit_otp_rate_limit_window_minutes': forms.NumberInput(attrs={'class': 'md3-input', 'min': '5', 'max': '1440'}),
+            'welcome_kit_otp_max_requests_per_window': forms.NumberInput(attrs={'class': 'md3-input', 'min': '1', 'max': '50'}),
+            'welcome_kit_sms_sender_id': forms.TextInput(attrs={'class': 'md3-input', 'placeholder': 'Approved DLT Sender ID'}),
+            'welcome_kit_sms_template_id': forms.TextInput(attrs={'class': 'md3-input', 'placeholder': 'DLT / Gateway Template ID'}),
         }
 
     def clean_passport_custom_patterns(self):

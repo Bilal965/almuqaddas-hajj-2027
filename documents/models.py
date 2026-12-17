@@ -24,6 +24,10 @@ class HajiDocument(models.Model):
     TYPE_AADHAAR = 'AADHAAR'
     TYPE_AADHAAR_FRONT = 'AADHAAR_FRONT'
     TYPE_AADHAAR_BACK = 'AADHAAR_BACK'
+    TYPE_VISA = 'VISA'
+    TYPE_FLIGHT_TICKET = 'FLIGHT_TICKET'
+    TYPE_INSURANCE = 'INSURANCE'
+    TYPE_AGREEMENT = 'AGREEMENT'
     TYPE_VACCINATION = 'VACCINATION'
     TYPE_PAYMENT_RECEIPT = 'PAYMENT_RECEIPT'
     TYPE_OTHER = 'OTHER'
@@ -34,6 +38,10 @@ class HajiDocument(models.Model):
         (TYPE_PAN_CARD, 'PAN Card'),
         (TYPE_AADHAAR_FRONT, 'Aadhaar Front Side'),
         (TYPE_AADHAAR_BACK, 'Aadhaar Back Side'),
+        (TYPE_VISA, 'Visa Document'),
+        (TYPE_FLIGHT_TICKET, 'Flight Ticket'),
+        (TYPE_INSURANCE, 'Travel Insurance Certificate'),
+        (TYPE_AGREEMENT, 'Model Agreement PDF'),
         (TYPE_PHOTO, 'Photograph'),
         (TYPE_PASSPORT, 'Passport Copy (Legacy)'),
         (TYPE_AADHAAR, 'Aadhaar Copy (Legacy)'),
@@ -48,6 +56,10 @@ class HajiDocument(models.Model):
         TYPE_PAN_CARD,
         TYPE_AADHAAR_FRONT,
         TYPE_AADHAAR_BACK,
+        TYPE_VISA,
+        TYPE_FLIGHT_TICKET,
+        TYPE_INSURANCE,
+        TYPE_AGREEMENT,
         TYPE_PASSPORT,
         TYPE_AADHAAR,
     }
@@ -161,13 +173,17 @@ class DocumentExtraction(models.Model):
 
     VERIFY_PENDING_REVIEW = 'PENDING_REVIEW'
     VERIFY_VERIFIED = 'VERIFIED'
+    VERIFY_CONFIRMED = 'CONFIRMED'
+    VERIFY_CORRECTED_MANUALLY = 'CORRECTED_MANUALLY'
     VERIFY_REJECTED = 'REJECTED'
     VERIFY_FAILED = 'FAILED'
 
     VERIFICATION_STATUS_CHOICES = (
-        (VERIFY_PENDING_REVIEW, 'OCR Extracted — Pending Review'),
+        (VERIFY_PENDING_REVIEW, 'Pending Review'),
+        (VERIFY_CONFIRMED, 'Confirmed'),
+        (VERIFY_CORRECTED_MANUALLY, 'Corrected Manually'),
         (VERIFY_VERIFIED, 'Reviewed & Verified'),
-        (VERIFY_REJECTED, 'Needs Correction'),
+        (VERIFY_REJECTED, 'Rejected'),
         (VERIFY_FAILED, 'Extraction Failed'),
     )
 
@@ -232,3 +248,62 @@ class DocumentExtraction(models.Model):
         if include_sensitive:
             data.update(self.get_sensitive_data())
         return data
+
+
+class DocumentFieldExtraction(models.Model):
+    """Field-level OCR extraction audit, confidence score, and verification state."""
+
+    STATUS_PENDING_REVIEW = 'PENDING_REVIEW'
+    STATUS_CONFIRMED = 'CONFIRMED'
+    STATUS_CORRECTED_MANUALLY = 'CORRECTED_MANUALLY'
+    STATUS_REJECTED = 'REJECTED'
+
+    STATUS_CHOICES = (
+        (STATUS_PENDING_REVIEW, 'Pending Review'),
+        (STATUS_CONFIRMED, 'Confirmed'),
+        (STATUS_CORRECTED_MANUALLY, 'Corrected Manually'),
+        (STATUS_REJECTED, 'Rejected'),
+    )
+
+    extraction = models.ForeignKey(
+        DocumentExtraction,
+        on_delete=models.CASCADE,
+        related_name='field_items',
+    )
+    document = models.ForeignKey(
+        HajiDocument,
+        on_delete=models.CASCADE,
+        related_name='field_extractions',
+    )
+    field_name = models.CharField(max_length=80, db_index=True)
+    field_label = models.CharField(max_length=120)
+    extracted_value = models.TextField(blank=True)
+    confirmed_value = models.TextField(blank=True)
+    confidence_score = models.FloatField(default=0.0)
+    verification_status = models.CharField(
+        max_length=25,
+        choices=STATUS_CHOICES,
+        default=STATUS_PENDING_REVIEW,
+        db_index=True,
+    )
+    has_conflict = models.BooleanField(default=False)
+    existing_value = models.TextField(blank=True)
+    verified_by = models.ForeignKey(
+        settings.AUTH_USER_MODEL,
+        on_delete=models.SET_NULL,
+        null=True,
+        blank=True,
+        related_name='verified_field_extractions',
+    )
+    verified_at = models.DateTimeField(null=True, blank=True)
+    extracted_at = models.DateTimeField(auto_now_add=True)
+
+    class Meta:
+        ordering = ['id']
+        indexes = [
+            models.Index(fields=['extraction', 'field_name']),
+            models.Index(fields=['document', 'verification_status']),
+        ]
+
+    def __str__(self):
+        return f'{self.field_name} ({self.get_verification_status_display()})'

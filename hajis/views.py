@@ -26,16 +26,29 @@ from reportlab.lib.styles import ParagraphStyle, getSampleStyleSheet
 from reportlab.lib.units import mm
 from reportlab.platypus import Paragraph, SimpleDocTemplate, Spacer, Table, TableStyle
 
-from accounts.models import CompanySettings
+from accounts.models import CompanySettings, CustomUser
 from accounts.permissions import permission_check
 from agents.models import Agent
-from audit.utils import compute_model_diff, log_audit_event
+from audit.utils import compute_model_diff, get_client_ip, log_audit_event
 from bookings.models import Booking
 from documents.forms import HajiDocumentUploadForm
 from documents.models import DocumentExtraction, HajiDocument
 from documents.views import _serialize_ocr_status
 from hajis.forms import HajiChecklistUpdateForm, HajiRegistrationForm, HajiTravelUpdateForm
-from hajis.models import Haji, HajiRegistrationDraft
+from hajis.models import (
+    Haji,
+    HajiRegistrationDraft,
+    WelcomeKitAuditLog,
+    WelcomeKitHandover,
+    WelcomeKitOTPAttempt,
+)
+from hajis.welcome_kit_otp import (
+    authorize_offline_kit_exception,
+    get_or_init_handover,
+    mask_mobile_number,
+    request_welcome_kit_otp,
+    verify_welcome_kit_otp,
+)
 from hajis.templatetags.crm_filters import format_indian_currency
 from hajis.validators import (
     DUPLICATE_AADHAAR_MSG,
@@ -264,6 +277,20 @@ def _compute_dashboard_metrics():
         'archived': active_agrs.filter(status=ModelAgreement.STATUS_ARCHIVED).count(),
     }
 
+    active_wk = WelcomeKitHandover.objects.filter(haji__is_deleted=False)
+    wk_stats = {
+        'pending': Haji.objects.filter(welcome_kit_received=False).count(),
+        'otp_requested': active_wk.filter(handover_status=WelcomeKitHandover.STATUS_OTP_REQUESTED).count(),
+        'otp_sent': WelcomeKitOTPAttempt.objects.filter(
+            haji__is_deleted=False,
+            status=WelcomeKitOTPAttempt.STATUS_SENT,
+        ).count(),
+        'verification_pending': active_wk.filter(handover_status=WelcomeKitHandover.STATUS_VERIFICATION_PENDING).count(),
+        'delivered': Haji.objects.filter(welcome_kit_received=True).count(),
+        'expired': active_wk.filter(handover_status=WelcomeKitHandover.STATUS_EXPIRED).count(),
+        'failed': active_wk.filter(handover_status=WelcomeKitHandover.STATUS_FAILED).count(),
+    }
+
     return {
         'total_registered_hajis': total_registered_hajis,
         'total_booking_amount': agg['total_booking_amount'],
@@ -276,6 +303,7 @@ def _compute_dashboard_metrics():
         'chart_payload': chart_payload,
         'alerts': alerts,
         'agreement_stats': agreement_stats,
+        'wk_stats': wk_stats,
     }
 
 
@@ -675,9 +703,9 @@ def haji_create_view(request):
                     is_vaccinated=bool(cd.get('is_vaccinated')),
                     vaccination_date=cd.get('vaccination_date'),
                     vaccination_remarks=(cd.get('vaccination_remarks') or '').strip(),
-                    welcome_kit_received=bool(cd.get('welcome_kit_received')),
-                    welcome_kit_date=cd.get('welcome_kit_date'),
-                    welcome_kit_handed_by=(cd.get('welcome_kit_handed_by') or '').strip(),
+                    welcome_kit_received=False,
+                    welcome_kit_date=None,
+                    welcome_kit_handed_by='',
                     welcome_kit_remarks=(cd.get('welcome_kit_remarks') or '').strip(),
                     created_by=request.user,
                     updated_by=request.user,
@@ -867,10 +895,11 @@ def haji_edit_view(request, pk):
                 haji.is_vaccinated = bool(cd.get('is_vaccinated'))
                 haji.vaccination_date = cd.get('vaccination_date')
                 haji.vaccination_remarks = (cd.get('vaccination_remarks') or '').strip()
-                haji.welcome_kit_received = bool(cd.get('welcome_kit_received'))
-                haji.welcome_kit_date = cd.get('welcome_kit_date')
-                haji.welcome_kit_handed_by = (cd.get('welcome_kit_handed_by') or '').strip()
-                haji.welcome_kit_remarks = (cd.get('welcome_kit_remarks') or '').strip()
+                # Never mark Welcome Kit delivered from profile edit without OTP / Admin exception
+                if not haji.welcome_kit_received:
+                    haji.welcome_kit_remarks = (cd.get('welcome_kit_remarks') or '').strip()
+                else:
+                    haji.welcome_kit_remarks = (cd.get('welcome_kit_remarks') or '').strip()
                 haji.updated_by = request.user
                 haji.save()
 
@@ -995,6 +1024,9 @@ def haji_detail_view(request, pk):
                 .prefetch_related('extractions', 'extractions__verified_by')
                 .order_by('-uploaded_at'),
             ),
+            'visas',
+            'flight_tickets',
+            'insurance_policies',
         ),
         pk=pk,
     )
@@ -1017,13 +1049,35 @@ def haji_detail_view(request, pk):
 
     doc_form = HajiDocumentUploadForm()
     if not request.user.can_upload_identity_docs:
-        doc_form.fields['document_type'].choices = [
-            (HajiDocument.TYPE_PAYMENT_RECEIPT, 'Payment Receipt')
-        ]
+        restricted_choices = [(HajiDocument.TYPE_PAYMENT_RECEIPT, 'Payment Receipt')]
+        if request.user.can_manage_operations:
+            restricted_choices.extend([
+                (HajiDocument.TYPE_VISA, 'Visa Document'),
+                (HajiDocument.TYPE_FLIGHT_TICKET, 'Flight Ticket'),
+                (HajiDocument.TYPE_INSURANCE, 'Travel Insurance Certificate'),
+                (HajiDocument.TYPE_VACCINATION, 'Vaccination Certificate'),
+            ])
+        doc_form.fields['document_type'].choices = restricted_choices
 
     travel_form = HajiTravelUpdateForm(instance=haji)
     checklist_form = HajiChecklistUpdateForm(instance=haji)
     agreements = list(haji.agreements.select_related('uploaded_by').order_by('-created_at'))
+    visas = list(haji.visas.select_related('confirmed_by', 'source_document').order_by('-created_at'))
+    flight_tickets = list(haji.flight_tickets.select_related('confirmed_by', 'source_document').order_by('-created_at'))
+    insurance_policies = list(haji.insurance_policies.select_related('confirmed_by', 'source_document').order_by('-created_at'))
+    wk_handover = get_or_init_handover(haji)
+    wk_audit_logs = list(haji.welcome_kit_audit_logs.select_related('actor', 'otp_attempt').order_by('-created_at')[:25])
+    wk_active_attempt = (
+        haji.welcome_kit_otp_attempts.filter(
+            status=WelcomeKitOTPAttempt.STATUS_SENT,
+            is_consumed=False,
+            expires_at__gt=timezone.now(),
+        )
+        .order_by('-requested_at', '-id')
+        .first()
+    )
+    wk_otp_config = CompanySettings.get_solo()
+    wk_masked_mobile = mask_mobile_number(haji.contact_number or '')
 
     return render(
         request,
@@ -1039,6 +1093,14 @@ def haji_detail_view(request, pk):
             'transactions': transactions,
             'documents': visible_docs,
             'agreements': agreements,
+            'visas': visas,
+            'flight_tickets': flight_tickets,
+            'insurance_policies': insurance_policies,
+            'wk_handover': wk_handover,
+            'wk_audit_logs': wk_audit_logs,
+            'wk_active_attempt': wk_active_attempt,
+            'wk_otp_config': wk_otp_config,
+            'wk_masked_mobile': wk_masked_mobile,
             'doc_form': doc_form,
             'travel_form': travel_form,
             'checklist_form': checklist_form,
@@ -1084,14 +1146,20 @@ def haji_travel_update_view(request, pk):
 @require_POST
 def haji_checklist_update_view(request, pk):
     haji = get_object_or_404(Haji, pk=pk)
+    # Never allow bypassing OTP verification via manual checklist POST
+    raw_kit = str(request.POST.get('welcome_kit_received', '')).strip().lower()
+    if raw_kit in ('on', 'true', '1', 'yes') and not haji.welcome_kit_received:
+        messages.error(
+            request,
+            'Welcome Kit handover cannot be marked manually. Send and verify the Haji OTP first (or use Admin Exception).',
+        )
+        return redirect('hajis:detail', pk=haji.pk)
+
     old_data = {
         'aadhaar_linked_status': haji.aadhaar_linked_status,
         'pan_linked_status': haji.pan_linked_status,
         'is_vaccinated': haji.is_vaccinated,
         'vaccination_date': haji.vaccination_date,
-        'welcome_kit_received': haji.welcome_kit_received,
-        'welcome_kit_date': haji.welcome_kit_date,
-        'welcome_kit_handed_by': haji.welcome_kit_handed_by,
     }
     form = HajiChecklistUpdateForm(request.POST, request.FILES, instance=haji)
     if form.is_valid():
@@ -1392,3 +1460,206 @@ def haji_soft_delete_view(request, pk):
     )
     messages.success(request, f'Haji {haji.display_name} ({haji.formatted_serial}) has been archived.')
     return redirect('hajis:list')
+
+
+@permission_check(lambda u: u.can_verify_welcome_kit, 'You are not authorized to send Welcome Kit OTPs.')
+@require_POST
+def welcome_kit_send_otp_view(request, pk):
+    """Send real SMS OTP exclusively to the Haji's registered database mobile number."""
+    haji = get_object_or_404(Haji, pk=pk)
+    is_resend = str(request.POST.get('resend', '')).strip().lower() in ('1', 'true', 'yes')
+    try:
+        payload = request_welcome_kit_otp(
+            haji,
+            request.user,
+            ip_address=get_client_ip(request),
+            is_resend=is_resend,
+            request=request,
+        )
+        return JsonResponse(payload)
+    except ValidationError as exc:
+        msg = exc.messages[0] if hasattr(exc, 'messages') and exc.messages else str(exc)
+        return JsonResponse({'ok': False, 'error': msg}, status=400)
+
+
+@permission_check(lambda u: u.can_verify_welcome_kit, 'You are not authorized to verify Welcome Kit OTPs.')
+@require_POST
+def welcome_kit_verify_otp_view(request, pk):
+    """Verify 6-digit OTP server-side and complete Welcome Kit handover atomically."""
+    haji = get_object_or_404(Haji, pk=pk)
+    otp_code = ''
+    remarks = ''
+    if request.content_type and 'application/json' in request.content_type:
+        try:
+            body = json.loads(request.body.decode('utf-8') or '{}')
+        except ValueError:
+            body = {}
+        otp_code = str(body.get('otp', '') or '')
+        remarks = str(body.get('remarks', '') or '')
+    else:
+        otp_code = request.POST.get('otp', '')
+        remarks = request.POST.get('remarks', '')
+
+    try:
+        payload = verify_welcome_kit_otp(
+            haji,
+            otp_code,
+            request.user,
+            remarks=remarks,
+            ip_address=get_client_ip(request),
+            request=request,
+        )
+        return JsonResponse(payload)
+    except ValidationError as exc:
+        msg = exc.messages[0] if hasattr(exc, 'messages') and exc.messages else str(exc)
+        handover = WelcomeKitHandover.objects.filter(haji=haji).first()
+        return JsonResponse(
+            {
+                'ok': False,
+                'error': msg,
+                'handover_status': handover.handover_status if handover else '',
+                'handover_status_label': handover.get_handover_status_display() if handover else '',
+            },
+            status=400,
+        )
+
+
+@permission_check(
+    lambda u: u.can_authorize_welcome_kit_exception,
+    'Only Company Admin can authorize an offline Welcome Kit handover exception.',
+)
+@require_POST
+def welcome_kit_exception_view(request, pk):
+    """Separate Admin-only offline handover exception workflow with mandatory reason."""
+    haji = get_object_or_404(Haji, pk=pk)
+    reason = request.POST.get('exception_reason', '')
+    remarks = request.POST.get('remarks', '')
+    try:
+        authorize_offline_kit_exception(
+            haji,
+            request.user,
+            reason=reason,
+            remarks=remarks,
+            ip_address=get_client_ip(request),
+            request=request,
+        )
+        messages.success(request, 'Admin offline Welcome Kit exception recorded & audited.')
+    except ValidationError as exc:
+        msg = exc.messages[0] if hasattr(exc, 'messages') and exc.messages else str(exc)
+        messages.error(request, msg)
+    return redirect('hajis:detail', pk=haji.pk)
+
+
+@permission_check(lambda u: u.can_view_welcome_kit_reports, 'You are not authorized to view Welcome Kit handover reports.')
+def welcome_kit_reports_view(request):
+    """Welcome Kit dashboard statistics, filterable handover audit history, and Excel/PDF exports."""
+    q = (request.GET.get('q') or '').strip()
+    reg_no = (request.GET.get('reg_no') or '').strip()
+    staff_id = (request.GET.get('staff') or '').strip()
+    status_filter = (request.GET.get('status') or '').strip()
+    date_from = (request.GET.get('date_from') or '').strip()
+    date_to = (request.GET.get('date_to') or '').strip()
+
+    # Dashboard Statistics across current tenant
+    active_handovers = WelcomeKitHandover.objects.filter(haji__is_deleted=False)
+    wk_stats = {
+        'pending': Haji.objects.filter(welcome_kit_received=False).count(),
+        'otp_requested': active_handovers.filter(handover_status=WelcomeKitHandover.STATUS_OTP_REQUESTED).count(),
+        'otp_sent': WelcomeKitOTPAttempt.objects.filter(
+            haji__is_deleted=False,
+            status=WelcomeKitOTPAttempt.STATUS_SENT,
+        ).count(),
+        'verification_pending': active_handovers.filter(
+            handover_status=WelcomeKitHandover.STATUS_VERIFICATION_PENDING
+        ).count(),
+        'delivered': Haji.objects.filter(welcome_kit_received=True).count(),
+        'expired': active_handovers.filter(handover_status=WelcomeKitHandover.STATUS_EXPIRED).count(),
+        'failed': active_handovers.filter(handover_status=WelcomeKitHandover.STATUS_FAILED).count(),
+    }
+
+    logs_qs = WelcomeKitAuditLog.objects.select_related('haji', 'actor', 'otp_attempt', 'handover').filter(
+        haji__is_deleted=False
+    )
+    if q:
+        logs_qs = logs_qs.filter(Q(haji__full_name__icontains=q) | Q(haji__surname__icontains=q))
+    if reg_no:
+        digits = ''.join(ch for ch in reg_no if ch.isdigit())
+        if digits:
+            logs_qs = logs_qs.filter(haji__serial_number=int(digits))
+        else:
+            logs_qs = logs_qs.filter(Q(haji__full_name__icontains=reg_no))
+    if staff_id and staff_id.isdigit():
+        logs_qs = logs_qs.filter(actor_id=int(staff_id))
+    if status_filter:
+        logs_qs = logs_qs.filter(handover_status=status_filter)
+    if date_from:
+        logs_qs = logs_qs.filter(created_at__date__gte=date_from)
+    if date_to:
+        logs_qs = logs_qs.filter(created_at__date__lte=date_to)
+
+    export_fmt = (request.GET.get('export') or '').strip().lower()
+    if export_fmt in ('excel', 'pdf'):
+        headers = [
+            'Date & Time',
+            'Reg No',
+            'Haji Name',
+            'Mobile Number',
+            'Staff Member',
+            'OTP Status',
+            'Handover Status',
+            'Event / Details',
+        ]
+        rows = [
+            [
+                timezone.localtime(item.created_at).strftime('%d-%m-%Y %I:%M %p'),
+                item.haji.formatted_serial,
+                item.haji.display_name,
+                item.masked_mobile or mask_mobile_number(item.haji.contact_number),
+                item.actor.display_name if item.actor else '—',
+                item.otp_status or '—',
+                item.handover_status or '—',
+                (item.details or item.get_event_type_display())[:120],
+            ]
+            for item in logs_qs[:1000]
+        ]
+        summary = ['SUMMARY', f'Delivered: {wk_stats["delivered"]}', f'Pending: {wk_stats["pending"]}', '', '', '', '', f'Total Events: {len(rows)}']
+        if export_fmt == 'excel':
+            return build_excel_response(
+                'welcome_kit_handovers',
+                'Welcome Kit Handover Report',
+                headers,
+                rows,
+                summary_row=summary,
+                request=request,
+            )
+        widths = [32 * mm, 20 * mm, 34 * mm, 28 * mm, 28 * mm, 24 * mm, 30 * mm, 55 * mm]
+        return build_pdf_response(
+            'welcome_kit_handovers',
+            'Welcome Kit Handover Verification Report',
+            headers,
+            rows,
+            summary_row=summary,
+            col_widths=widths,
+            request=request,
+        )
+
+    staff_users = CustomUser.objects.filter(is_active=True).order_by('first_name', 'username')
+    return render(
+        request,
+        'hajis/welcome_kit_reports.html',
+        {
+            'active_nav': 'welcome_kit_reports',
+            'wk_stats': wk_stats,
+            'logs': logs_qs[:200],
+            'staff_users': staff_users,
+            'status_choices': WelcomeKitHandover.HANDOVER_STATUS_CHOICES,
+            'filters': {
+                'q': q,
+                'reg_no': reg_no,
+                'staff': staff_id,
+                'status': status_filter,
+                'date_from': date_from,
+                'date_to': date_to,
+            },
+        },
+    )

@@ -1,0 +1,150 @@
+{% extends 'base.html' %}
+{% block title %}Welcome Kit Handover Reports — {{ crm_company_name }}{% endblock %}
+{% block page_heading %}Welcome Kit Handover &amp; OTP Verification Reports{% endblock %}
+
+{% block content %}
+<!-- Welcome Kit Dashboard Statistics -->
+<div class="row g-3 mb-4">
+  <div class="col-6 col-md-4 col-xl-2">
+    <div class="stat-card">
+      <div><div class="stat-label">Kits Pending</div><div class="stat-value tabular-nums">{{ wk_stats.pending }}</div></div>
+      <div class="stat-icon stat-icon-warning"><span class="material-symbols-outlined">inventory_2</span></div>
+    </div>
+  </div>
+  <div class="col-6 col-md-4 col-xl-2">
+    <div class="stat-card">
+      <div><div class="stat-label">OTP Requested</div><div class="stat-value tabular-nums">{{ wk_stats.otp_requested }}</div></div>
+      <div class="stat-icon stat-icon-primary"><span class="material-symbols-outlined">sms</span></div>
+    </div>
+  </div>
+  <div class="col-6 col-md-4 col-xl-2">
+    <div class="stat-card">
+      <div><div class="stat-label">OTPs Active / Sent</div><div class="stat-value tabular-nums">{{ wk_stats.otp_sent }}</div></div>
+      <div class="stat-icon stat-icon-primary"><span class="material-symbols-outlined">mark_chat_read</span></div>
+    </div>
+  </div>
+  <div class="col-6 col-md-4 col-xl-2">
+    <div class="stat-card">
+      <div><div class="stat-label">Verification Pending</div><div class="stat-value tabular-nums">{{ wk_stats.verification_pending }}</div></div>
+      <div class="stat-icon stat-icon-warning"><span class="material-symbols-outlined">hourglass_top</span></div>
+    </div>
+  </div>
+  <div class="col-6 col-md-4 col-xl-2">
+    <div class="stat-card">
+      <div><div class="stat-label">Delivered</div><div class="stat-value tabular-nums text-success">{{ wk_stats.delivered }}</div></div>
+      <div class="stat-icon stat-icon-success"><span class="material-symbols-outlined">verified</span></div>
+    </div>
+  </div>
+  <div class="col-6 col-md-4 col-xl-2">
+    <div class="stat-card">
+      <div><div class="stat-label">Expired / Failed</div><div class="stat-value tabular-nums text-danger">{{ wk_stats.expired|add:wk_stats.failed }}</div></div>
+      <div class="stat-icon stat-icon-danger"><span class="material-symbols-outlined">error_outline</span></div>
+    </div>
+  </div>
+</div>
+
+<!-- Filters & Export -->
+<div class="md3-card mb-4 no-print">
+  <div class="md3-card-body py-3">
+    <form method="get" class="row g-2 align-items-end">
+      <div class="col-6 col-md-2">
+        <label class="md3-field-label">From Date</label>
+        <input type="date" name="date_from" value="{{ filters.date_from }}" class="md3-input">
+      </div>
+      <div class="col-6 col-md-2">
+        <label class="md3-field-label">To Date</label>
+        <input type="date" name="date_to" value="{{ filters.date_to }}" class="md3-input">
+      </div>
+      <div class="col-6 col-md-2">
+        <label class="md3-field-label">Haji Name</label>
+        <input type="text" name="q" value="{{ filters.q }}" class="md3-input" placeholder="Name or surname">
+      </div>
+      <div class="col-6 col-md-2">
+        <label class="md3-field-label">Reg No</label>
+        <input type="text" name="reg_no" value="{{ filters.reg_no }}" class="md3-input" placeholder="e.g. HAJ-0001">
+      </div>
+      <div class="col-6 col-md-2">
+        <label class="md3-field-label">Staff Member</label>
+        <select name="staff" class="md3-select">
+          <option value="">All Staff</option>
+          {% for u in staff_users %}
+          <option value="{{ u.pk }}" {% if filters.staff == u.pk|stringformat:"s" %}selected{% endif %}>{{ u.display_name }}</option>
+          {% endfor %}
+        </select>
+      </div>
+      <div class="col-6 col-md-2">
+        <label class="md3-field-label">Handover Status</label>
+        <select name="status" class="md3-select">
+          <option value="">All Statuses</option>
+          {% for code, label in status_choices %}
+          <option value="{{ code }}" {% if filters.status == code %}selected{% endif %}>{{ label }}</option>
+          {% endfor %}
+        </select>
+      </div>
+      <div class="col-12 d-flex flex-wrap gap-2 justify-content-end mt-2">
+        <button type="submit" class="md3-btn md3-btn-primary">Apply Filters</button>
+        <a href="{% url 'hajis:welcome_kit_reports' %}" class="md3-btn md3-btn-outlined">Reset</a>
+        <a href="?{{ request.GET.urlencode }}&export=excel" class="md3-btn md3-btn-tonal">
+          <span class="material-symbols-outlined" style="font-size:17px;">table_view</span>
+          <span>Excel</span>
+        </a>
+        <a href="?{{ request.GET.urlencode }}&export=pdf" class="md3-btn md3-btn-outlined">
+          <span class="material-symbols-outlined" style="font-size:17px;">picture_as_pdf</span>
+          <span>PDF</span>
+        </a>
+      </div>
+    </form>
+  </div>
+</div>
+
+<!-- Immutable Audit History Table -->
+<div class="md3-card">
+  <div class="md3-card-header">
+    <h2 class="md3-card-title">
+      <span class="material-symbols-outlined">fact_check</span>
+      <span>Welcome Kit OTP &amp; Handover Audit Trail</span>
+    </h2>
+    <span class="small text-muted">Actual OTPs are never logged or displayed</span>
+  </div>
+  <div class="table-responsive">
+    <table class="md3-table">
+      <thead>
+        <tr>
+          <th>Date &amp; Time</th>
+          <th>Haji Name</th>
+          <th>Mobile Number</th>
+          <th>Staff Member</th>
+          <th>OTP Status</th>
+          <th>Handover Status</th>
+          <th>Provider / Ref / Details</th>
+        </tr>
+      </thead>
+      <tbody>
+        {% for item in logs %}
+        <tr>
+          <td class="small tabular-nums">{{ item.created_at|date:"d-M-Y H:i" }}</td>
+          <td>
+            <a href="{% url 'hajis:detail' item.haji_id %}" class="fw-semibold text-decoration-none">
+              {{ item.haji.formatted_serial }} · {{ item.haji.display_name }}
+            </a>
+          </td>
+          <td class="tabular-nums small">{{ item.masked_mobile|default:"—" }}</td>
+          <td class="small">{{ item.actor.display_name|default:"—" }}</td>
+          <td class="small">{{ item.otp_status|default:"—" }}</td>
+          <td>
+            <span class="md3-badge {{ item.handover.status_badge_class }}">{{ item.handover_status }}</span>
+          </td>
+          <td class="small text-muted">
+            {% if item.sms_provider %}[{{ item.sms_provider }}]{% endif %}
+            {% if item.sms_reference_id %} Ref: <code>{{ item.sms_reference_id }}</code> ·{% endif %}
+            {{ item.details }}
+          </td>
+        </tr>
+        {% empty %}
+        <tr><td colspan="7" class="text-center py-4 text-muted">No Welcome Kit OTP activity recorded for the selected filters.</td></tr>
+        {% endfor %}
+      </tbody>
+    </table>
+  </div>
+</div>
+{% endblock %}

@@ -109,6 +109,10 @@ def parse_td3_mrz(lines_text: list[str]) -> dict:
     confidences: dict[str, float] = {}
 
     if line1:
+        doc_code = line1[0:2].replace('<', '').strip()
+        if doc_code:
+            fields['passport_type'] = 'P (Ordinary)' if doc_code == 'P' else doc_code
+            confidences['passport_type'] = 0.90
         issuing_code = line1[2:5].replace('<', '')
         name_zone = line1[5:]
         if '<<' in name_zone:
@@ -125,9 +129,15 @@ def parse_td3_mrz(lines_text: list[str]) -> dict:
             fields['full_name'] = given_name
             confidences['given_name'] = 0.91
             confidences['full_name'] = 0.91
+        if given_name or surname:
+            fields['passport_holder_name'] = ' '.join(p for p in (given_name, surname) if p).strip()
+            confidences['passport_holder_name'] = 0.91
         if issuing_code in COUNTRY_ALPHA3_MAP:
             fields['nationality'] = COUNTRY_ALPHA3_MAP[issuing_code]
             confidences['nationality'] = 0.92
+            if issuing_code == 'IND':
+                fields['passport_issuing_authority'] = 'Republic of India'
+                confidences['passport_issuing_authority'] = 0.85
 
     if line2 and len(line2) >= 28:
         raw_pp = line2[0:9]

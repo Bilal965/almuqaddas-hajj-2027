@@ -14,13 +14,13 @@ logger = logging.getLogger('crm')
 _OCR_EXECUTOR = ThreadPoolExecutor(max_workers=2, thread_name_prefix='crm_ocr')
 
 
-def _run_ocr_for_company(company_id: int, doc_id: int, force: bool = False):
+def _run_ocr_for_company(company_id: int, doc_id: int, force: bool = False, auto_detect: bool = False):
     """Execute OCR inside the caller's exact isolated tenant database context."""
     try:
         company = Company.objects.using('default').select_related('db_config').get(pk=company_id)
         alias = ensure_tenant_connection(company)
         with use_tenant(company, alias):
-            run_document_ocr(doc_id, force=force)
+            run_document_ocr(doc_id, force=force, auto_detect=auto_detect)
     except Exception as exc:
         logger.warning('Background OCR worker error company_id=%s doc_id=%s: %s', company_id, doc_id, exc)
     finally:
@@ -40,11 +40,11 @@ except ImportError:
 if shared_task is not None:
 
     @shared_task(bind=True, max_retries=2)
-    def process_document_ocr_celery_task(self, company_id: int, doc_id: int, force: bool = False):
-        _run_ocr_for_company(company_id, doc_id, force=force)
+    def process_document_ocr_celery_task(self, company_id: int, doc_id: int, force: bool = False, auto_detect: bool = False):
+        _run_ocr_for_company(company_id, doc_id, force=force, auto_detect=auto_detect)
 
 
-def dispatch_document_ocr(doc_id: int, force: bool = False, sync: bool | None = None):
+def dispatch_document_ocr(doc_id: int, force: bool = False, sync: bool | None = None, auto_detect: bool = False):
     """
     Dispatch document OCR using:
     1) Synchronous execution if explicitly requested or OCR_ASYNC_ENABLED=False.
@@ -53,17 +53,17 @@ def dispatch_document_ocr(doc_id: int, force: bool = False, sync: bool | None = 
     """
     company = get_current_tenant()
     if company is None:
-        return 'sync' if run_document_ocr(doc_id, force=force) else 'failed'
+        return 'sync' if run_document_ocr(doc_id, force=force, auto_detect=auto_detect) else 'failed'
 
     async_enabled = getattr(settings, 'OCR_ASYNC_ENABLED', True) if sync is None else (not sync)
     if not async_enabled:
-        run_document_ocr(doc_id, force=force)
+        run_document_ocr(doc_id, force=force, auto_detect=auto_detect)
         return 'sync'
 
     broker_url = getattr(settings, 'CELERY_BROKER_URL', '').strip()
     if shared_task is not None and broker_url:
-        process_document_ocr_celery_task.delay(company.pk, doc_id, force=force)
+        process_document_ocr_celery_task.delay(company.pk, doc_id, force=force, auto_detect=auto_detect)
         return 'celery'
 
-    _OCR_EXECUTOR.submit(_run_ocr_for_company, company.pk, doc_id, force)
+    _OCR_EXECUTOR.submit(_run_ocr_for_company, company.pk, doc_id, force, auto_detect)
     return 'thread'

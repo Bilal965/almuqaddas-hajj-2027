@@ -1,0 +1,297 @@
+{% extends 'base.html' %}
+{% block title %}Review OCR Extraction — {{ crm_company_name }}{% endblock %}
+{% block page_heading %}OCR Extraction Review &amp; Confirmation{% endblock %}
+
+{% block content %}
+<div class="mb-3 d-flex justify-content-between align-items-center flex-wrap gap-2">
+  <div class="d-flex align-items-center gap-2 flex-wrap">
+    <span class="md3-badge badge-neutral">{{ doc.get_document_type_display }}</span>
+    {% if extraction and extraction.detected_document_type and extraction.detected_document_type != doc.document_type %}
+    <span class="md3-badge badge-overpaid">Auto-detected: {{ extraction.detected_document_type }}</span>
+    {% endif %}
+    {% if doc.ocr_status == 'COMPLETED' %}
+    <span class="ocr-status-pill ocr-pill-green">{{ doc.get_ocr_status_display }}</span>
+    {% elif doc.ocr_status == 'FAILED' %}
+    <span class="ocr-status-pill ocr-pill-red">{{ doc.get_ocr_status_display }}</span>
+    {% else %}
+    <span class="ocr-status-pill ocr-pill-amber">{{ doc.get_ocr_status_display }}</span>
+    {% endif %}
+    <span class="small text-muted">{{ doc.original_filename }}</span>
+  </div>
+  <div class="d-flex gap-2">
+    <a href="{% url 'documents:ocr_center' %}" class="md3-btn md3-btn-sm md3-btn-outlined">Upload Another</a>
+    <a href="{% url 'documents:ocr_history' %}" class="md3-btn md3-btn-sm md3-btn-tonal">OCR History</a>
+  </div>
+</div>
+
+{% if doc.ocr_status == 'PENDING' or doc.ocr_status == 'PROCESSING' %}
+<div class="alert alert-warning d-flex align-items-center gap-2 rounded-3" id="ocrPendingBanner" data-status-url="{{ status_url }}">
+  <span class="spinner-border spinner-border-sm"></span>
+  <span>OCR extraction is processing in the background. This page will refresh automatically when ready...</span>
+</div>
+{% endif %}
+
+{% if doc.ocr_error %}
+<div class="alert alert-danger rounded-3 small">
+  <strong>OCR Notice:</strong> {{ doc.ocr_error }} — You can still manually enter values below or switch Document Type and retry OCR.
+</div>
+{% endif %}
+
+{% if dup_warnings %}
+<div class="alert alert-danger rounded-3 small">
+  <strong>Duplicate Check Warning:</strong>
+  {% for fname, info in dup_warnings.items %}
+  <div>
+    <strong>{{ fname|title }}:</strong> {{ info.message }}
+    {% if info.existing_url %}
+    <a href="{{ info.existing_url }}" target="_blank" class="fw-bold text-decoration-underline">View {{ info.existing_serial }} ({{ info.existing_name }})</a>
+    {% endif %}
+  </div>
+  {% endfor %}
+</div>
+{% endif %}
+
+<div class="row g-4 align-items-start">
+  <!-- LEFT COLUMN: PREVIEW + DOC TYPE OVERRIDE + HISTORY -->
+  <div class="col-12 col-xl-5">
+    <div class="md3-card mb-4">
+      <div class="md3-card-header">
+        <h2 class="md3-card-title">
+          <span class="material-symbols-outlined">preview</span>
+          <span>Uploaded Document Preview</span>
+        </h2>
+        <div class="d-flex gap-2">
+          <a href="{{ preview_url }}" target="_blank" class="md3-btn md3-btn-sm md3-btn-outlined">Open</a>
+          <a href="{{ download_url }}" class="md3-btn md3-btn-sm md3-btn-tonal">Download</a>
+        </div>
+      </div>
+      <div class="md3-card-body">
+        {% if doc.is_image %}
+        <div class="text-center border rounded-3 p-2" style="background: var(--md-sys-color-surface-container);">
+          <img src="{{ preview_url }}" alt="{{ doc.original_filename }}" class="img-fluid rounded" style="max-height: 460px; object-fit: contain;">
+        </div>
+        {% elif doc.is_pdf %}
+        <div class="border rounded-3 overflow-hidden" style="height: 480px; background: var(--md-sys-color-surface-container);">
+          <iframe src="{{ preview_url }}" title="{{ doc.original_filename }}" style="width: 100%; height: 100%; border: 0;"></iframe>
+        </div>
+        {% else %}
+        <p class="small text-muted mb-0">Inline preview unavailable for this file format. Use Download above.</p>
+        {% endif %}
+
+        <!-- Manual Document Type Override / Re-run OCR -->
+        <form method="post" class="mt-3 pt-3 border-top">
+          {% csrf_token %}
+          <input type="hidden" name="action" value="reextract">
+          <label class="md3-field-label">Document Type (Manual Override if Auto-Detect is Incorrect)</label>
+          <div class="d-flex gap-2">
+            <select name="override_document_type" class="md3-select">
+              {% for code, label in ocr_type_choices %}
+              <option value="{{ code }}" {% if doc.document_type == code %}selected{% endif %}>{{ label }}</option>
+              {% endfor %}
+            </select>
+            <button type="submit" class="md3-btn md3-btn-tonal text-nowrap">Re-extract OCR</button>
+          </div>
+        </form>
+      </div>
+    </div>
+
+    <!-- Extraction Audit History -->
+    <div class="md3-card">
+      <div class="md3-card-header">
+        <h3 class="md3-card-title">
+          <span class="material-symbols-outlined">timeline</span>
+          <span>Extraction History</span>
+        </h3>
+      </div>
+      <div class="md3-card-body">
+        {% for h in history_items %}
+        <div class="p-2 rounded-3 border mb-2 small {% if h.is_active %}border-primary{% endif %}">
+          <div class="d-flex justify-content-between align-items-center">
+            <strong>#{{ h.pk }} · {{ h.provider_name|upper }}</strong>
+            <span class="md3-badge badge-neutral">{{ h.get_verification_status_display }}</span>
+          </div>
+          <div class="text-muted mt-1">
+            Extracted {{ h.created_at|date:"d M Y, H:i" }}
+            {% if h.verified_by %} · Confirmed by {{ h.verified_by.display_name }}{% endif %}
+          </div>
+        </div>
+        {% empty %}
+        <p class="small text-muted mb-0">No extraction attempts recorded yet.</p>
+        {% endfor %}
+      </div>
+    </div>
+  </div>
+
+  <!-- RIGHT COLUMN: SMART HAJI MATCHING & EDITABLE REVIEW FORM -->
+  <div class="col-12 col-xl-7">
+    <form method="post" class="md3-card">
+      {% csrf_token %}
+      <div class="md3-card-header flex-wrap gap-2">
+        <h2 class="md3-card-title">
+          <span class="material-symbols-outlined">fact_check</span>
+          <span>Review &amp; Confirm Extracted Data</span>
+        </h2>
+        <div class="d-flex flex-wrap gap-2 small">
+          <span class="ocr-status-pill ocr-pill-amber">Extracted / Low Conf</span>
+          <span class="ocr-status-pill ocr-pill-red">Conflict</span>
+          <span class="ocr-status-pill ocr-pill-grey">Missing</span>
+          <span class="ocr-status-pill ocr-pill-green">Confirmed</span>
+        </div>
+      </div>
+
+      <div class="md3-card-body">
+        <!-- Smart Haji Matching Box -->
+        <div class="p-3 rounded-3 border mb-4" style="background: var(--md-sys-color-surface-container);">
+          <div class="d-flex justify-content-between align-items-center flex-wrap gap-2 mb-2">
+            <h3 class="h6 fw-bold mb-0 d-flex align-items-center gap-2">
+              <span class="material-symbols-outlined" style="font-size:18px;">person_search</span>
+              <span>Smart Haji Matching</span>
+            </h3>
+            {% if doc.haji %}
+            <span class="md3-badge badge-paid">Attached to {{ doc.haji.formatted_serial }}</span>
+            {% elif matching.is_uncertain %}
+            <span class="md3-badge badge-partial">Manual Selection Required</span>
+            {% elif matching.proposed_haji_id %}
+            <span class="md3-badge badge-overpaid">Proposed Match Ready</span>
+            {% endif %}
+          </div>
+
+          <p class="small text-muted mb-2">{{ matching.message }}</p>
+
+          {% if matching.candidates %}
+          <div class="d-flex flex-column gap-2 mb-3">
+            {% for cand in matching.candidates %}
+            <label class="p-2 rounded border bg-white d-flex justify-content-between align-items-center gap-2 small" style="cursor:pointer;">
+              <span class="d-flex align-items-center gap-2">
+                <input type="radio" name="selected_haji_id" value="{{ cand.id }}" {% if selected_haji and selected_haji.pk == cand.id %}checked{% endif %}>
+                <span>
+                  <strong>{{ cand.serial }} — {{ cand.display_name }}</strong>
+                  {% if cand.city %}<span class="text-muted">({{ cand.city }})</span>{% endif %}
+                  <div class="text-muted">{{ cand.match_reasons|join:", " }}</div>
+                </span>
+              </span>
+              <span class="md3-badge {% if cand.exact %}badge-paid{% else %}badge-partial{% endif %}">
+                {{ cand.confidence|floatformat:2 }}
+              </span>
+            </label>
+            {% endfor %}
+          </div>
+          {% endif %}
+
+          <div>
+            <label class="md3-field-label" for="manualHajiSelect">Or Choose Haji Profile Directly</label>
+            <select id="manualHajiSelect" name="selected_haji_id" class="md3-select">
+              <option value="">— Do not attach / Select manually —</option>
+              {% for h in all_hajis %}
+              <option value="{{ h.pk }}" {% if selected_haji and selected_haji.pk == h.pk %}selected{% endif %}>
+                {{ h.formatted_serial }} — {{ h.display_name }}{% if h.city %} ({{ h.city }}){% endif %}
+              </option>
+              {% endfor %}
+            </select>
+          </div>
+        </div>
+
+        {% if doc.document_type == 'AGREEMENT' %}
+        <div class="alert alert-info small rounded-3">
+          <strong>Safety Note:</strong> Confirming Model Agreement extraction updates agreement reference metadata only and will never alter existing Booking Agreement Amounts or Payment Transactions.
+        </div>
+        {% endif %}
+
+        <!-- Highlighted Editable Extracted Fields -->
+        {% if review_rows %}
+        <div class="row g-3">
+          {% for row in review_rows %}
+          <div class="col-12 {% if row.input_type != 'textarea' %}col-md-6{% endif %}">
+            <div class="p-2 rounded-3 border {% if row.highlight == 'conflict' %}border-danger bg-danger bg-opacity-10{% elif row.highlight == 'low_confidence' %}border-warning bg-warning bg-opacity-10{% elif row.highlight == 'missing' %}border-secondary-subtle{% else %}border-warning-subtle{% endif %}">
+              <div class="d-flex justify-content-between align-items-center gap-2 mb-1">
+                <label class="md3-field-label mb-0" for="id_field_{{ row.field_name }}">{{ row.label }}</label>
+                <div class="d-flex align-items-center gap-1">
+                  {% if row.verification_status == 'CONFIRMED' or row.verification_status == 'VERIFIED' %}
+                  <span class="ocr-status-pill ocr-pill-green">Confirmed</span>
+                  {% elif row.verification_status == 'CORRECTED_MANUALLY' %}
+                  <span class="ocr-status-pill ocr-pill-green">Corrected Manually</span>
+                  {% elif row.verification_status == 'REJECTED' %}
+                  <span class="ocr-status-pill ocr-pill-red">Rejected</span>
+                  {% elif row.highlight == 'conflict' %}
+                  <span class="ocr-status-pill ocr-pill-red">Conflict</span>
+                  {% elif row.highlight == 'missing' %}
+                  <span class="ocr-status-pill ocr-pill-grey">Missing</span>
+                  {% elif row.highlight == 'low_confidence' %}
+                  <span class="ocr-status-pill ocr-pill-amber">Low Conf {{ row.confidence_pct }}%</span>
+                  {% else %}
+                  <span class="ocr-status-pill ocr-pill-amber">Pending {{ row.confidence_pct }}%</span>
+                  {% endif %}
+                </div>
+              </div>
+
+              {% if row.input_type == 'textarea' %}
+              <textarea id="id_field_{{ row.field_name }}" name="field_{{ row.field_name }}" rows="3" class="md3-input">{{ row.value }}</textarea>
+              {% else %}
+              <input id="id_field_{{ row.field_name }}" type="{{ row.input_type }}" name="field_{{ row.field_name }}" value="{{ row.value }}" class="md3-input">
+              {% endif %}
+
+              {% if row.has_conflict %}
+              <div class="small text-danger mt-1">
+                <strong>Existing Haji value:</strong> {{ row.existing_value }}
+              </div>
+              {% endif %}
+            </div>
+          </div>
+          {% endfor %}
+        </div>
+        {% else %}
+        <p class="text-muted small">No schema fields mapped for this document type yet. Change the Document Type on the left and click Re-extract OCR.</p>
+        {% endif %}
+
+        <div class="d-flex justify-content-between align-items-center flex-wrap gap-2 mt-4 pt-3 border-top">
+          <button type="submit" name="action" value="reject" class="md3-btn md3-btn-danger-outlined">
+            <span class="material-symbols-outlined" style="font-size:18px;">close</span>
+            <span>Reject / Cancel</span>
+          </button>
+          <button type="submit" name="action" value="confirm" class="md3-btn md3-btn-primary">
+            <span class="material-symbols-outlined" style="font-size:18px;">check_circle</span>
+            <span>Confirm &amp; Save</span>
+          </button>
+        </div>
+      </div>
+    </form>
+  </div>
+</div>
+
+<script>
+document.addEventListener('DOMContentLoaded', () => {
+  const manualSelect = document.getElementById('manualHajiSelect');
+  const radios = document.querySelectorAll('input[type="radio"][name="selected_haji_id"]');
+  if (manualSelect && radios.length) {
+    radios.forEach((r) => {
+      r.addEventListener('change', () => {
+        if (r.checked) manualSelect.value = r.value;
+      });
+    });
+    manualSelect.addEventListener('change', () => {
+      radios.forEach((r) => {
+        r.checked = (r.value === manualSelect.value);
+      });
+    });
+  }
+
+  const pendingBanner = document.getElementById('ocrPendingBanner');
+  if (pendingBanner) {
+    const statusUrl = pendingBanner.dataset.statusUrl;
+    const poll = () => {
+      fetch(statusUrl, { headers: { 'X-Requested-With': 'XMLHttpRequest' } })
+        .then((r) => r.json())
+        .then((d) => {
+          if (d && d.ocr_status !== 'PENDING' && d.ocr_status !== 'PROCESSING') {
+            window.location.reload();
+          } else {
+            setTimeout(poll, 1200);
+          }
+        })
+        .catch(() => setTimeout(poll, 2000));
+    };
+    setTimeout(poll, 1200);
+  }
+});
+</script>
+{% endblock %}

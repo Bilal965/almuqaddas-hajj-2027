@@ -41,3 +41,6 @@ staticfiles/
 *.swp
 .DS_Store
 Thumbs.db
+
+# Mobile App (kept local only; excluded from server deployments)
+mobile/

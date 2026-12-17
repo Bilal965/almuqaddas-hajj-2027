@@ -88,6 +88,7 @@ TENANT_APPS = [
     'bulk_imports',
     'reports',
     'audit',
+    'api',
 ]
 
 SHARED_DJANGO_APPS = [
@@ -97,12 +98,15 @@ SHARED_DJANGO_APPS = [
     'django.contrib.sessions',
     'django.contrib.messages',
     'django.contrib.staticfiles',
+    'corsheaders',
+    'rest_framework',
 ]
 
 INSTALLED_APPS = SHARED_DJANGO_APPS + PLATFORM_APPS + TENANT_APPS
 
 MIDDLEWARE = [
     'tenant_core.middleware.ProxySSLHeaderMiddleware',
+    'corsheaders.middleware.CorsMiddleware',
     'django.middleware.security.SecurityMiddleware',
     'whitenoise.middleware.WhiteNoiseMiddleware',
     'django.contrib.sessions.middleware.SessionMiddleware',
@@ -293,6 +297,18 @@ CELERY_BROKER_URL = os.environ.get('CELERY_BROKER_URL', '').strip()
 CELERY_RESULT_BACKEND = os.environ.get('CELERY_RESULT_BACKEND', '').strip()
 MALWARE_SCAN_COMMAND = os.environ.get('MALWARE_SCAN_COMMAND', '').strip()
 
+# Central SMS OTP Provider Settings (credentials live exclusively in env variables)
+SMS_PROVIDER = os.environ.get('SMS_PROVIDER', 'unconfigured').strip()
+SMS_API_KEY = os.environ.get('SMS_API_KEY', '').strip()
+SMS_SENDER_ID = os.environ.get('SMS_SENDER_ID', '').strip()
+SMS_TEMPLATE_ID = os.environ.get('SMS_TEMPLATE_ID', '').strip()
+SMS_FAST2SMS_ROUTE = os.environ.get('SMS_FAST2SMS_ROUTE', 'otp').strip()
+SMS_TWILIO_ACCOUNT_SID = os.environ.get('SMS_TWILIO_ACCOUNT_SID', '').strip()
+SMS_TWILIO_AUTH_TOKEN = os.environ.get('SMS_TWILIO_AUTH_TOKEN', '').strip()
+SMS_FROM_NUMBER = os.environ.get('SMS_FROM_NUMBER', '').strip()
+SMS_CUSTOM_ENDPOINT = os.environ.get('SMS_CUSTOM_ENDPOINT', '').strip()
+SMS_TIMEOUT_SECONDS = int(os.environ.get('SMS_TIMEOUT_SECONDS', '15') or 15)
+
 # Email Settings
 EMAIL_BACKEND = os.environ.get('EMAIL_BACKEND', 'django.core.mail.backends.console.EmailBackend')
 EMAIL_HOST = os.environ.get('EMAIL_HOST', 'localhost')
@@ -347,3 +363,42 @@ LOGGING = {
         },
     },
 }
+
+# REST Framework, JWT & Mobile CORS Configuration
+REST_FRAMEWORK = {
+    'DEFAULT_AUTHENTICATION_CLASSES': [
+        'api.authentication.TenantJWTAuthentication',
+    ],
+    'DEFAULT_PERMISSION_CLASSES': [
+        'rest_framework.permissions.IsAuthenticated',
+    ],
+    'DEFAULT_PAGINATION_CLASS': 'api.pagination.StandardResultsSetPagination',
+    'PAGE_SIZE': 25,
+    'EXCEPTION_HANDLER': 'api.exceptions.custom_exception_handler',
+}
+
+MOBILE_JWT_ACCESS_MINUTES = int(os.environ.get('MOBILE_JWT_ACCESS_MINUTES', '60'))
+MOBILE_JWT_REFRESH_DAYS = int(os.environ.get('MOBILE_JWT_REFRESH_DAYS', '30'))
+EXPO_PUSH_ACCESS_TOKEN = os.environ.get('EXPO_PUSH_ACCESS_TOKEN', '').strip()
+
+_cors_origins = [
+    o.strip()
+    for o in os.environ.get('CORS_ALLOWED_ORIGINS', '').split(',')
+    if o.strip()
+]
+if _cors_origins:
+    CORS_ALLOWED_ORIGINS = _cors_origins
+else:
+    CORS_ALLOW_ALL_ORIGINS = os.environ.get('CORS_ALLOW_ALL_ORIGINS', 'True').strip().lower() in ('1', 'true', 'yes')
+CORS_ALLOW_HEADERS = [
+    'accept',
+    'accept-encoding',
+    'authorization',
+    'content-type',
+    'dnt',
+    'idempotency-key',
+    'origin',
+    'user-agent',
+    'x-csrftoken',
+    'x-requested-with',
+]

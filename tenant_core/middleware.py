@@ -1,6 +1,6 @@
 """Tenant-aware middleware resolving verified hostnames to isolated tenant databases."""
 import re
-from django.http import HttpResponseForbidden, HttpResponseNotFound
+from django.http import HttpResponseForbidden, HttpResponseNotFound, JsonResponse
 from django.shortcuts import render
 from platform_core.database_management import ensure_tenant_connection
 from platform_core.domain_management import resolve_company_by_host
@@ -46,10 +46,14 @@ class TenantResolutionMiddleware:
 
         raw_host = request.get_host().split(':')[0].strip().lower()
         if not raw_host or not HOSTNAME_RE.match(raw_host):
+            if path.startswith('/api/'):
+                return JsonResponse({'detail': 'Invalid portal hostname.'}, status=404)
             return HttpResponseNotFound('Invalid portal hostname.')
 
         company = resolve_company_by_host(raw_host)
         if company is None:
+            if path.startswith('/api/'):
+                return JsonResponse({'detail': f'Portal not found for host "{raw_host}".'}, status=404)
             return render(
                 request,
                 'platform/portal_not_found.html',
@@ -58,6 +62,8 @@ class TenantResolutionMiddleware:
             )
 
         if company.status != company.STATUS_ACTIVE:
+            if path.startswith('/api/'):
+                return JsonResponse({'detail': 'This company portal is currently suspended.'}, status=403)
             return render(
                 request,
                 'platform/portal_suspended.html',

@@ -123,6 +123,22 @@
               </div>
             </div>
           </div>
+
+          <div class="mt-4 pt-3 border-top">
+            <h3 class="h6 fw-bold mb-3 d-flex align-items-center gap-2">
+              <span class="material-symbols-outlined" style="font-size: 18px;">sms</span>
+              <span>Welcome Kit OTP &amp; SMS Gateway Settings</span>
+            </h3>
+            <div class="row g-3">
+              <div class="col-6 col-sm-4"><label class="md3-field-label">OTP Expiry (Minutes)</label>{{ form.welcome_kit_otp_expiry_minutes }}</div>
+              <div class="col-6 col-sm-4"><label class="md3-field-label">Max OTP Attempts</label>{{ form.welcome_kit_otp_max_attempts }}</div>
+              <div class="col-6 col-sm-4"><label class="md3-field-label">Resend Cooldown (Seconds)</label>{{ form.welcome_kit_otp_resend_cooldown_seconds }}</div>
+              <div class="col-6 col-sm-4"><label class="md3-field-label">Rate Limit Window (Min)</label>{{ form.welcome_kit_otp_rate_limit_window_minutes }}</div>
+              <div class="col-6 col-sm-4"><label class="md3-field-label">Max Requests / Window</label>{{ form.welcome_kit_otp_max_requests_per_window }}</div>
+              <div class="col-6 col-sm-4"><label class="md3-field-label">Approved SMS Sender ID</label>{{ form.welcome_kit_sms_sender_id }}</div>
+              <div class="col-12"><label class="md3-field-label">DLT / Provider OTP Template ID</label>{{ form.welcome_kit_sms_template_id }}</div>
+            </div>
+          </div>
           <div class="d-flex justify-content-end mt-4 pt-3 border-top">
             <button type="submit" class="md3-btn md3-btn-primary">
               <span class="material-symbols-outlined" style="font-size: 18px;">save</span>

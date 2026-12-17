@@ -36,6 +36,10 @@
       </a>
       {% endif %}
       {% if request.user.can_manage_agreements %}
+      <a href="{% url 'agreements:extract_ocr' agreement.pk %}" class="md3-btn md3-btn-sm md3-btn-outlined">
+        <span class="material-symbols-outlined" style="font-size: 17px;">document_scanner</span>
+        <span>Extract PDF (OCR)</span>
+      </a>
       <a href="{% url 'agreements:edit' agreement.pk %}" class="md3-btn md3-btn-sm md3-btn-outlined">Edit</a>
       <a href="{% url 'agreements:replace_pdf' agreement.pk %}" class="md3-btn md3-btn-sm md3-btn-outlined">Replace PDF</a>
       {% endif %}

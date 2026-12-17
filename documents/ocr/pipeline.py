@@ -23,16 +23,35 @@ from .parsers import (
     detect_document_type,
     extract_aadhaar_back,
     extract_aadhaar_front,
+    extract_flight_ticket,
+    extract_model_agreement,
     extract_pan_card,
     extract_passport_back,
     extract_passport_front,
+    extract_travel_insurance,
+    extract_visa,
 )
 from .preprocessing import build_enhanced_variant, load_document_images_and_text
 from .providers import OCRLine, get_ocr_provider
+from .review_service import sync_field_extractions
 
 logger = logging.getLogger('crm')
 
 SENSITIVE_EXTRACTION_KEYS = {'aadhaar_number'}
+
+EXTRACTOR_DISPATCH = {
+    HajiDocument.TYPE_PASSPORT_FRONT: extract_passport_front,
+    HajiDocument.TYPE_PASSPORT: extract_passport_front,
+    HajiDocument.TYPE_PASSPORT_BACK: extract_passport_back,
+    HajiDocument.TYPE_PAN_CARD: extract_pan_card,
+    HajiDocument.TYPE_AADHAAR_FRONT: extract_aadhaar_front,
+    HajiDocument.TYPE_AADHAAR: extract_aadhaar_front,
+    HajiDocument.TYPE_AADHAAR_BACK: extract_aadhaar_back,
+    HajiDocument.TYPE_VISA: extract_visa,
+    HajiDocument.TYPE_FLIGHT_TICKET: extract_flight_ticket,
+    HajiDocument.TYPE_INSURANCE: extract_travel_insurance,
+    HajiDocument.TYPE_AGREEMENT: extract_model_agreement,
+}
 
 
 def check_ocr_duplicates(fields: dict, exclude_haji_id=None, country: str = 'India', can_view_records: bool = True) -> dict:
@@ -135,9 +154,14 @@ def _mask_sensitive_for_json(fields: dict) -> tuple[dict, dict]:
     return safe_dict, sensitive_dict
 
 
-def run_document_ocr(doc_id: int, force: bool = False, provider_name: str | None = None) -> DocumentExtraction | None:
+def run_document_ocr(
+    doc_id: int,
+    force: bool = False,
+    provider_name: str | None = None,
+    auto_detect: bool = False,
+) -> DocumentExtraction | None:
     """
-    Execute OCR extraction synchronously on an already-saved HajiDocument in the current tenant DB.
+    Execute OCR extraction on an already-saved HajiDocument in the current tenant DB.
     Preserves extraction history without overwriting previously verified records.
     """
     doc = HajiDocument.objects.select_related('haji').get(pk=doc_id)
@@ -173,18 +197,17 @@ def run_document_ocr(doc_id: int, force: bool = False, provider_name: str | None
             raise ValueError('No readable text could be detected in the uploaded document.')
 
         detected_type = detect_document_type(all_lines, fallback_type=doc.document_type)
-        effective_type = doc.document_type if doc.document_type in HajiDocument.OCR_DOCUMENT_TYPES else detected_type
+        if auto_detect or doc.document_type not in HajiDocument.OCR_DOCUMENT_TYPES:
+            effective_type = detected_type if detected_type in EXTRACTOR_DISPATCH else doc.document_type
+            if effective_type in HajiDocument.OCR_DOCUMENT_TYPES and doc.document_type != effective_type:
+                doc.document_type = effective_type
+                doc.save(update_fields=['document_type'])
+        else:
+            effective_type = doc.document_type
 
-        if effective_type in (HajiDocument.TYPE_PASSPORT_FRONT, HajiDocument.TYPE_PASSPORT):
-            fields, confs, full_addr = extract_passport_front(all_lines)
-        elif effective_type == HajiDocument.TYPE_PASSPORT_BACK:
-            fields, confs, full_addr = extract_passport_back(all_lines)
-        elif effective_type == HajiDocument.TYPE_PAN_CARD:
-            fields, confs, full_addr = extract_pan_card(all_lines)
-        elif effective_type in (HajiDocument.TYPE_AADHAAR_FRONT, HajiDocument.TYPE_AADHAAR):
-            fields, confs, full_addr = extract_aadhaar_front(all_lines)
-        elif effective_type == HajiDocument.TYPE_AADHAAR_BACK:
-            fields, confs, full_addr = extract_aadhaar_back(all_lines)
+        extractor_fn = EXTRACTOR_DISPATCH.get(effective_type)
+        if extractor_fn:
+            fields, confs, full_addr = extractor_fn(all_lines)
         else:
             fields, confs, full_addr = {}, {}, ''
 
@@ -209,9 +232,13 @@ def run_document_ocr(doc_id: int, force: bool = False, provider_name: str | None
                 'status': 'AMBER',
             }
 
-        # Preserve prior VERIFIED extractions; only mark unverified prior active extractions inactive
+        # Preserve prior VERIFIED/CONFIRMED extractions; only mark unverified prior active extractions inactive
         doc.extractions.filter(is_active=True).exclude(
-            verification_status=DocumentExtraction.VERIFY_VERIFIED
+            verification_status__in=(
+                DocumentExtraction.VERIFY_VERIFIED,
+                DocumentExtraction.VERIFY_CONFIRMED,
+                DocumentExtraction.VERIFY_CORRECTED_MANUALLY,
+            )
         ).update(is_active=False)
 
         extraction = DocumentExtraction(
@@ -226,6 +253,7 @@ def run_document_ocr(doc_id: int, force: bool = False, provider_name: str | None
         )
         extraction.set_sensitive_data(sensitive_json)
         extraction.save()
+        sync_field_extractions(doc, extraction, safe_json, confs)
 
         has_fields = bool(safe_json or full_addr)
         doc.processing_status = HajiDocument.PROC_NEEDS_REVIEW if has_fields else HajiDocument.PROC_FAILED
@@ -235,9 +263,10 @@ def run_document_ocr(doc_id: int, force: bool = False, provider_name: str | None
         doc.save(update_fields=['processing_status', 'ocr_status', 'ocr_error'])
 
         logger.info(
-            'OCR completed for doc_id=%s type=%s provider=%s fields_count=%s',
+            'OCR completed for doc_id=%s type=%s detected=%s provider=%s fields_count=%s',
             doc.pk,
             doc.document_type,
+            detected_type,
             provider.provider_name,
             len(safe_json),
         )

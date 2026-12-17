@@ -463,3 +463,400 @@ class HajiRegistrationDraft(models.Model):
 
     def __str__(self):
         return self.title or f'Draft {self.draft_key[:8]}'
+
+
+class HajiVisa(models.Model):
+    """Saudi Umrah / travel visa details linked to a Haji (confirmed from OCR or manual entry)."""
+
+    REVIEW_PENDING = 'PENDING_REVIEW'
+    REVIEW_CONFIRMED = 'CONFIRMED'
+    REVIEW_CORRECTED = 'CORRECTED_MANUALLY'
+    REVIEW_REJECTED = 'REJECTED'
+
+    REVIEW_STATUS_CHOICES = (
+        (REVIEW_PENDING, 'Pending Review'),
+        (REVIEW_CONFIRMED, 'Confirmed'),
+        (REVIEW_CORRECTED, 'Corrected Manually'),
+        (REVIEW_REJECTED, 'Rejected'),
+    )
+
+    haji = models.ForeignKey(Haji, on_delete=models.CASCADE, related_name='visas')
+    source_document = models.ForeignKey(
+        'documents.HajiDocument',
+        on_delete=models.SET_NULL,
+        null=True,
+        blank=True,
+        related_name='extracted_visas',
+    )
+    visa_number = models.CharField(max_length=80, blank=True, db_index=True)
+    visa_holder_name = models.CharField(max_length=200, blank=True)
+    passport_number = models.CharField(max_length=30, blank=True)
+    visa_type = models.CharField(max_length=80, blank=True)
+    visa_category = models.CharField(max_length=80, blank=True)
+    visa_issue_date = models.DateField(null=True, blank=True)
+    visa_expiry_date = models.DateField(null=True, blank=True, db_index=True)
+    entry_type = models.CharField(max_length=40, blank=True)
+    duration_of_stay = models.CharField(max_length=60, blank=True)
+    issuing_authority = models.CharField(max_length=150, blank=True)
+    visa_status = models.CharField(max_length=60, blank=True)
+    remarks = models.TextField(blank=True)
+
+    verification_status = models.CharField(
+        max_length=25,
+        choices=REVIEW_STATUS_CHOICES,
+        default=REVIEW_PENDING,
+        db_index=True,
+    )
+    confirmed_by = models.ForeignKey(
+        settings.AUTH_USER_MODEL,
+        on_delete=models.SET_NULL,
+        null=True,
+        blank=True,
+        related_name='confirmed_haji_visas',
+    )
+    confirmed_at = models.DateTimeField(null=True, blank=True)
+    created_at = models.DateTimeField(auto_now_add=True)
+    updated_at = models.DateTimeField(auto_now=True)
+
+    class Meta:
+        ordering = ['-created_at', '-id']
+
+    def __str__(self):
+        return f'{self.visa_number or "Visa"} ({self.haji.display_name})'
+
+
+class HajiFlightTicket(models.Model):
+    """Flight ticket & multi-segment onward/return itinerary linked to a Haji."""
+
+    haji = models.ForeignKey(Haji, on_delete=models.CASCADE, related_name='flight_tickets')
+    source_document = models.ForeignKey(
+        'documents.HajiDocument',
+        on_delete=models.SET_NULL,
+        null=True,
+        blank=True,
+        related_name='extracted_flight_tickets',
+    )
+    passenger_name = models.CharField(max_length=200, blank=True)
+    ticket_number = models.CharField(max_length=80, blank=True, db_index=True)
+    pnr = models.CharField(max_length=30, blank=True, db_index=True)
+    airline_name = models.CharField(max_length=120, blank=True)
+    airline_code = models.CharField(max_length=16, blank=True)
+    flight_number = models.CharField(max_length=30, blank=True)
+    departure_airport = models.CharField(max_length=100, blank=True)
+    arrival_airport = models.CharField(max_length=100, blank=True)
+    departure_date = models.DateField(null=True, blank=True, db_index=True)
+    departure_time = models.CharField(max_length=30, blank=True)
+    arrival_date = models.DateField(null=True, blank=True)
+    arrival_time = models.CharField(max_length=30, blank=True)
+    return_flight_details = models.TextField(blank=True)
+    segments_json = models.JSONField(default=list, blank=True)
+    baggage_allowance = models.CharField(max_length=80, blank=True)
+    seat_number = models.CharField(max_length=30, blank=True)
+    ticket_issue_date = models.DateField(null=True, blank=True)
+    ticket_status = models.CharField(max_length=60, blank=True)
+
+    verification_status = models.CharField(
+        max_length=25,
+        choices=HajiVisa.REVIEW_STATUS_CHOICES,
+        default=HajiVisa.REVIEW_PENDING,
+        db_index=True,
+    )
+    confirmed_by = models.ForeignKey(
+        settings.AUTH_USER_MODEL,
+        on_delete=models.SET_NULL,
+        null=True,
+        blank=True,
+        related_name='confirmed_haji_tickets',
+    )
+    confirmed_at = models.DateTimeField(null=True, blank=True)
+    created_at = models.DateTimeField(auto_now_add=True)
+    updated_at = models.DateTimeField(auto_now=True)
+
+    class Meta:
+        ordering = ['-created_at', '-id']
+
+    def __str__(self):
+        return f'{self.pnr or self.ticket_number or "Ticket"} ({self.haji.display_name})'
+
+
+class HajiTravelInsurance(models.Model):
+    """Travel insurance policy linked to a Haji (confirmed from OCR or manual entry)."""
+
+    haji = models.ForeignKey(Haji, on_delete=models.CASCADE, related_name='insurance_policies')
+    source_document = models.ForeignKey(
+        'documents.HajiDocument',
+        on_delete=models.SET_NULL,
+        null=True,
+        blank=True,
+        related_name='extracted_insurances',
+    )
+    insurance_provider = models.CharField(max_length=150, blank=True)
+    policy_number = models.CharField(max_length=80, blank=True, db_index=True)
+    policy_holder_name = models.CharField(max_length=200, blank=True)
+    passport_number = models.CharField(max_length=30, blank=True)
+    policy_type = models.CharField(max_length=80, blank=True)
+    policy_start_date = models.DateField(null=True, blank=True)
+    policy_end_date = models.DateField(null=True, blank=True, db_index=True)
+    coverage_amount = models.CharField(max_length=60, blank=True)
+    coverage_currency = models.CharField(max_length=20, blank=True)
+    emergency_assistance_number = models.CharField(max_length=60, blank=True)
+    insurance_issue_date = models.DateField(null=True, blank=True)
+    insurance_status = models.CharField(max_length=60, blank=True)
+
+    verification_status = models.CharField(
+        max_length=25,
+        choices=HajiVisa.REVIEW_STATUS_CHOICES,
+        default=HajiVisa.REVIEW_PENDING,
+        db_index=True,
+    )
+    confirmed_by = models.ForeignKey(
+        settings.AUTH_USER_MODEL,
+        on_delete=models.SET_NULL,
+        null=True,
+        blank=True,
+        related_name='confirmed_haji_insurances',
+    )
+    confirmed_at = models.DateTimeField(null=True, blank=True)
+    created_at = models.DateTimeField(auto_now_add=True)
+    updated_at = models.DateTimeField(auto_now=True)
+
+    class Meta:
+        ordering = ['-created_at', '-id']
+
+    def __str__(self):
+        return f'{self.policy_number or "Policy"} ({self.haji.display_name})'
+
+
+class WelcomeKitHandover(models.Model):
+    """Per-Haji Welcome Kit OTP-verified handover state & completion audit record."""
+
+    STATUS_NOT_ISSUED = 'NOT_ISSUED'
+    STATUS_OTP_REQUESTED = 'OTP_REQUESTED'
+    STATUS_OTP_SENT = 'OTP_SENT'
+    STATUS_VERIFICATION_PENDING = 'VERIFICATION_PENDING'
+    STATUS_DELIVERED = 'DELIVERED'
+    STATUS_FAILED = 'FAILED'
+    STATUS_EXPIRED = 'EXPIRED'
+
+    HANDOVER_STATUS_CHOICES = (
+        (STATUS_NOT_ISSUED, 'Not Issued'),
+        (STATUS_OTP_REQUESTED, 'OTP Requested'),
+        (STATUS_OTP_SENT, 'OTP Sent'),
+        (STATUS_VERIFICATION_PENDING, 'Verification Pending'),
+        (STATUS_DELIVERED, 'Successfully Delivered'),
+        (STATUS_FAILED, 'Verification Failed'),
+        (STATUS_EXPIRED, 'Expired'),
+    )
+
+    OTP_NONE = 'NONE'
+    OTP_REQUESTED = 'REQUESTED'
+    OTP_SENT = 'SENT'
+    OTP_SMS_FAILED = 'SMS_FAILED'
+    OTP_PENDING = 'PENDING'
+    OTP_VERIFIED = 'VERIFIED'
+    OTP_FAILED = 'FAILED'
+    OTP_EXPIRED = 'EXPIRED'
+
+    OTP_STATUS_CHOICES = (
+        (OTP_NONE, 'Not Requested'),
+        (OTP_REQUESTED, 'OTP Requested'),
+        (OTP_SENT, 'OTP Sent'),
+        (OTP_SMS_FAILED, 'SMS Delivery Failed'),
+        (OTP_PENDING, 'Verification Pending'),
+        (OTP_VERIFIED, 'Verified'),
+        (OTP_FAILED, 'Verification Failed'),
+        (OTP_EXPIRED, 'Expired'),
+    )
+
+    haji = models.OneToOneField(Haji, on_delete=models.CASCADE, related_name='welcome_kit_handover')
+    tenant_id = models.PositiveIntegerField(null=True, blank=True, db_index=True)
+    tenant_slug = models.CharField(max_length=60, blank=True, db_index=True)
+
+    handover_status = models.CharField(
+        max_length=30,
+        choices=HANDOVER_STATUS_CHOICES,
+        default=STATUS_NOT_ISSUED,
+        db_index=True,
+    )
+    otp_status = models.CharField(
+        max_length=25,
+        choices=OTP_STATUS_CHOICES,
+        default=OTP_NONE,
+        db_index=True,
+    )
+    masked_mobile = models.CharField(max_length=30, blank=True)
+
+    handed_over_by = models.ForeignKey(
+        settings.AUTH_USER_MODEL,
+        on_delete=models.SET_NULL,
+        null=True,
+        blank=True,
+        related_name='completed_welcome_kits',
+    )
+    verified_at = models.DateTimeField(null=True, blank=True)
+    delivered_at = models.DateTimeField(null=True, blank=True, db_index=True)
+    remarks = models.TextField(blank=True)
+
+    # Separate Admin-authorized offline exception path (never silent bypass)
+    is_exception_handover = models.BooleanField(default=False)
+    exception_reason = models.TextField(blank=True)
+    exception_authorized_by = models.ForeignKey(
+        settings.AUTH_USER_MODEL,
+        on_delete=models.SET_NULL,
+        null=True,
+        blank=True,
+        related_name='authorized_welcome_kit_exceptions',
+    )
+
+    created_at = models.DateTimeField(auto_now_add=True)
+    updated_at = models.DateTimeField(auto_now=True)
+
+    class Meta:
+        ordering = ['-updated_at', '-id']
+
+    def __str__(self):
+        return f'Welcome Kit ({self.haji.display_name}) - {self.get_handover_status_display()}'
+
+    @property
+    def status_badge_class(self):
+        return {
+            self.STATUS_NOT_ISSUED: 'badge-neutral',
+            self.STATUS_OTP_REQUESTED: 'badge-overpaid',
+            self.STATUS_OTP_SENT: 'badge-overpaid',
+            self.STATUS_VERIFICATION_PENDING: 'badge-partial',
+            self.STATUS_DELIVERED: 'badge-paid',
+            self.STATUS_FAILED: 'badge-unpaid',
+            self.STATUS_EXPIRED: 'badge-unpaid',
+        }.get(self.handover_status, 'badge-neutral')
+
+
+class WelcomeKitOTPAttempt(models.Model):
+    """Single-use hashed OTP lifecycle & SMS delivery record (never stores plaintext OTP)."""
+
+    STATUS_REQUESTED = 'REQUESTED'
+    STATUS_SENT = 'SENT'
+    STATUS_SMS_FAILED = 'SMS_FAILED'
+    STATUS_VERIFIED = 'VERIFIED'
+    STATUS_FAILED = 'FAILED'
+    STATUS_EXPIRED = 'EXPIRED'
+    STATUS_SUPERSEDED = 'SUPERSEDED'
+
+    ATTEMPT_STATUS_CHOICES = (
+        (STATUS_REQUESTED, 'Requested'),
+        (STATUS_SENT, 'Sent'),
+        (STATUS_SMS_FAILED, 'SMS Failed'),
+        (STATUS_VERIFIED, 'Verified'),
+        (STATUS_FAILED, 'Failed'),
+        (STATUS_EXPIRED, 'Expired'),
+        (STATUS_SUPERSEDED, 'Superseded by Resend'),
+    )
+
+    handover = models.ForeignKey(WelcomeKitHandover, on_delete=models.CASCADE, related_name='otp_attempts')
+    haji = models.ForeignKey(Haji, on_delete=models.CASCADE, related_name='welcome_kit_otp_attempts')
+    requested_by = models.ForeignKey(
+        settings.AUTH_USER_MODEL,
+        on_delete=models.SET_NULL,
+        null=True,
+        blank=True,
+        related_name='requested_welcome_kit_otps',
+    )
+    tenant_id = models.PositiveIntegerField(null=True, blank=True, db_index=True)
+    tenant_slug = models.CharField(max_length=60, blank=True)
+
+    masked_mobile = models.CharField(max_length=30)
+    otp_hash = models.CharField(max_length=128)
+    status = models.CharField(max_length=25, choices=ATTEMPT_STATUS_CHOICES, default=STATUS_REQUESTED, db_index=True)
+
+    sms_provider = models.CharField(max_length=50, blank=True)
+    sms_reference_id = models.CharField(max_length=150, blank=True)
+    sms_delivery_status = models.CharField(max_length=50, blank=True)
+    sms_error = models.TextField(blank=True)
+
+    requested_at = models.DateTimeField(auto_now_add=True, db_index=True)
+    expires_at = models.DateTimeField(db_index=True)
+    verified_at = models.DateTimeField(null=True, blank=True)
+    last_attempt_at = models.DateTimeField(null=True, blank=True)
+
+    failed_attempts = models.PositiveIntegerField(default=0)
+    max_attempts = models.PositiveIntegerField(default=5)
+    resend_count = models.PositiveIntegerField(default=0)
+    is_consumed = models.BooleanField(default=False, db_index=True)
+
+    class Meta:
+        ordering = ['-requested_at', '-id']
+        indexes = [
+            models.Index(fields=['haji', 'status']),
+            models.Index(fields=['requested_by', 'requested_at']),
+        ]
+
+    def __str__(self):
+        return f'OTP #{self.pk} for {self.haji.formatted_serial} ({self.status})'
+
+
+class WelcomeKitAuditLog(models.Model):
+    """Immutable Welcome Kit OTP & handover audit trail (updates & deletes forbidden)."""
+
+    EVENT_OTP_REQUESTED = 'OTP_REQUESTED'
+    EVENT_OTP_SENT = 'OTP_SENT'
+    EVENT_SMS_FAILED = 'SMS_FAILED'
+    EVENT_VERIFICATION_FAILED = 'VERIFICATION_FAILED'
+    EVENT_OTP_EXPIRED = 'OTP_EXPIRED'
+    EVENT_OTP_SUPERSEDED = 'OTP_SUPERSEDED'
+    EVENT_HANDOVER_DELIVERED = 'HANDOVER_DELIVERED'
+    EVENT_ADMIN_EXCEPTION = 'ADMIN_EXCEPTION_DELIVERED'
+    EVENT_RATE_LIMITED = 'RATE_LIMITED'
+
+    EVENT_CHOICES = (
+        (EVENT_OTP_REQUESTED, 'OTP Requested'),
+        (EVENT_OTP_SENT, 'OTP Sent'),
+        (EVENT_SMS_FAILED, 'SMS Failed'),
+        (EVENT_VERIFICATION_FAILED, 'Verification Failed'),
+        (EVENT_OTP_EXPIRED, 'OTP Expired'),
+        (EVENT_OTP_SUPERSEDED, 'OTP Invalidated (Resend)'),
+        (EVENT_HANDOVER_DELIVERED, 'Successfully Delivered'),
+        (EVENT_ADMIN_EXCEPTION, 'Admin Exception Handover'),
+        (EVENT_RATE_LIMITED, 'Rate Limit Blocked'),
+    )
+
+    handover = models.ForeignKey(WelcomeKitHandover, on_delete=models.CASCADE, related_name='audit_logs')
+    haji = models.ForeignKey(Haji, on_delete=models.CASCADE, related_name='welcome_kit_audit_logs')
+    otp_attempt = models.ForeignKey(
+        WelcomeKitOTPAttempt,
+        on_delete=models.SET_NULL,
+        null=True,
+        blank=True,
+        related_name='audit_logs',
+    )
+    actor = models.ForeignKey(
+        settings.AUTH_USER_MODEL,
+        on_delete=models.SET_NULL,
+        null=True,
+        blank=True,
+        related_name='welcome_kit_audit_logs',
+    )
+    tenant_id = models.PositiveIntegerField(null=True, blank=True, db_index=True)
+    tenant_slug = models.CharField(max_length=60, blank=True)
+
+    event_type = models.CharField(max_length=35, choices=EVENT_CHOICES, db_index=True)
+    masked_mobile = models.CharField(max_length=30, blank=True)
+    handover_status = models.CharField(max_length=30, blank=True)
+    otp_status = models.CharField(max_length=25, blank=True)
+    sms_provider = models.CharField(max_length=50, blank=True)
+    sms_reference_id = models.CharField(max_length=150, blank=True)
+    details = models.TextField(blank=True)
+    ip_address = models.GenericIPAddressField(null=True, blank=True)
+    created_at = models.DateTimeField(auto_now_add=True, db_index=True)
+
+    class Meta:
+        ordering = ['-created_at', '-id']
+
+    def save(self, *args, **kwargs):
+        if self.pk is not None:
+            raise ValidationError('WelcomeKitAuditLog records are immutable and cannot be modified.')
+        return super().save(*args, **kwargs)
+
+    def delete(self, *args, **kwargs):
+        raise ValidationError('WelcomeKitAuditLog records are immutable and cannot be deleted.')
+
+    def __str__(self):
+        return f'{self.event_type} ({self.haji.formatted_serial})'

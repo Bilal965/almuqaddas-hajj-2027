@@ -134,6 +134,10 @@
         <span class="material-symbols-outlined" style="font-size: 16px;">flight_land</span>
         <span>Upcoming Tentative Arrivals: <strong class="tabular-nums">{{ alerts.upcoming_arrivals }}</strong></span>
       </a>
+      <a href="{% url 'hajis:welcome_kit_reports' %}" class="text-decoration-none md3-badge {% if wk_stats.pending %}badge-partial{% else %}badge-paid{% endif %} py-2 px-3">
+        <span class="material-symbols-outlined" style="font-size: 16px;">card_giftcard</span>
+        <span>Welcome Kits: Pending <strong class="tabular-nums">{{ wk_stats.pending }}</strong> · Verify Pending <strong class="tabular-nums">{{ wk_stats.verification_pending }}</strong> · Delivered <strong class="tabular-nums">{{ wk_stats.delivered }}</strong></span>
+      </a>
     </div>
   </div>
 </div>

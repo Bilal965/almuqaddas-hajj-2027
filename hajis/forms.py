@@ -762,9 +762,6 @@ class HajiChecklistUpdateForm(forms.ModelForm):
             'is_vaccinated',
             'vaccination_date',
             'vaccination_remarks',
-            'welcome_kit_received',
-            'welcome_kit_date',
-            'welcome_kit_handed_by',
             'welcome_kit_remarks',
         ]
         widgets = {
@@ -773,9 +770,6 @@ class HajiChecklistUpdateForm(forms.ModelForm):
             'is_vaccinated': forms.CheckboxInput(attrs={'class': 'md3-checkbox'}),
             'vaccination_date': forms.DateInput(attrs={'class': 'md3-input', 'type': 'date'}),
             'vaccination_remarks': forms.Textarea(attrs={'class': 'md3-input', 'rows': 2}),
-            'welcome_kit_received': forms.CheckboxInput(attrs={'class': 'md3-checkbox'}),
-            'welcome_kit_date': forms.DateInput(attrs={'class': 'md3-input', 'type': 'date'}),
-            'welcome_kit_handed_by': forms.TextInput(attrs={'class': 'md3-input'}),
             'welcome_kit_remarks': forms.Textarea(attrs={'class': 'md3-input', 'rows': 2}),
         }
 

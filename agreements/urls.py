@@ -12,6 +12,7 @@ urlpatterns = [
     path('<int:pk>/preview/', views.agreement_preview_view, name='preview'),
     path('<int:pk>/file/', views.agreement_file_view, name='file'),
     path('<int:pk>/summary-pdf/', views.agreement_summary_pdf_view, name='summary_pdf'),
+    path('<int:pk>/extract-ocr/', views.agreement_extract_ocr_view, name='extract_ocr'),
     path('<int:pk>/edit/', views.agreement_edit_view, name='edit'),
     path('<int:pk>/replace-pdf/', views.agreement_replace_pdf_view, name='replace_pdf'),
     path('<int:pk>/share-email/', views.agreement_share_email_view, name='share_email'),

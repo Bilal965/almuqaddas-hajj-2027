@@ -266,6 +266,57 @@
           <div class="col-6"><div class="text-muted">Tentative Departure Date</div><div class="fw-bold tabular-nums">{{ haji.tentative_departure_date|date:"d-M-Y"|default:"—" }}</div></div>
           <div class="col-6"><div class="text-muted">Tentative Arrival Date</div><div class="fw-bold tabular-nums">{{ haji.tentative_arrival_date|date:"d-M-Y"|default:"—" }}</div></div>
         </div>
+        {% if visas or flight_tickets or insurance_policies %}
+        <div class="pt-3 mt-3 border-top small">
+          {% for v in visas %}
+          <div class="p-2 rounded border mb-2 bg-light">
+            <div class="d-flex justify-content-between align-items-center">
+              <strong>Visa: {{ v.visa_number|default:"Recorded" }}</strong>
+              <span class="md3-badge badge-neutral">{{ v.get_verification_status_display }}</span>
+            </div>
+            <div class="text-muted">
+              {% if v.visa_type %}{{ v.visa_type }}{% endif %}
+              {% if v.visa_category %} ({{ v.visa_category }}){% endif %}
+              {% if v.entry_type %} · {{ v.entry_type }} Entry{% endif %}
+              {% if v.visa_expiry_date %} · Valid till {{ v.visa_expiry_date|date:"d-M-Y" }}{% endif %}
+            </div>
+          </div>
+          {% endfor %}
+
+          {% for ft in flight_tickets %}
+          <div class="p-2 rounded border mb-2 bg-light">
+            <div class="d-flex justify-content-between align-items-center">
+              <strong>Flight: {{ ft.airline_name|default:ft.airline_code }} {{ ft.flight_number|default:ft.pnr }}</strong>
+              <span class="md3-badge badge-neutral">PNR: {{ ft.pnr|default:"—" }}</span>
+            </div>
+            <div class="text-muted">
+              {{ ft.departure_airport|default:"—" }} &rarr; {{ ft.arrival_airport|default:"—" }}
+              {% if ft.departure_date %} on {{ ft.departure_date|date:"d-M-Y" }}{% endif %}
+              {% if ft.departure_time %} ({{ ft.departure_time }}){% endif %}
+              {% if ft.baggage_allowance %} · Baggage: {{ ft.baggage_allowance }}{% endif %}
+            </div>
+            {% if ft.return_flight_details %}
+            <div class="text-muted"><strong>Return:</strong> {{ ft.return_flight_details }}</div>
+            {% endif %}
+          </div>
+          {% endfor %}
+
+          {% for ins in insurance_policies %}
+          <div class="p-2 rounded border mb-2 bg-light">
+            <div class="d-flex justify-content-between align-items-center">
+              <strong>Insurance: {{ ins.policy_number|default:"Recorded" }}</strong>
+              <span class="md3-badge badge-neutral">{{ ins.insurance_provider|default:"Policy" }}</span>
+            </div>
+            <div class="text-muted">
+              {% if ins.policy_type %}{{ ins.policy_type }} · {% endif %}
+              {% if ins.coverage_amount %}Cover: {{ ins.coverage_currency }} {{ ins.coverage_amount }}{% endif %}
+              {% if ins.policy_end_date %} · Valid till {{ ins.policy_end_date|date:"d-M-Y" }}{% endif %}
+            </div>
+          </div>
+          {% endfor %}
+        </div>
+        {% endif %}
+
         {% if request.user.can_manage_operations %}
         <div class="pt-2 border-top no-print">
           <button class="md3-btn md3-btn-sm md3-btn-tonal" type="button" data-bs-toggle="collapse" data-bs-target="#travelUpdateCollapse">
@@ -358,38 +409,10 @@
           </div>
           {% endif %}
         {% endfor %}
-      </div>
-    </div>
-  </div>
-
-  <!-- Card 6: Welcome Kit -->
-  <div class="col-12 col-lg-6">
-    <div class="md3-card h-100">
-      <div class="md3-card-header">
-        <h3 class="md3-card-title">
-          <span class="material-symbols-outlined">card_giftcard</span>
-          <span>Card 6: Welcome Kit</span>
-        </h3>
-        {% if haji.welcome_kit_received %}
-        <span class="md3-badge badge-paid">Received</span>
-        {% else %}
-        <span class="md3-badge badge-partial">Pending</span>
-        {% endif %}
-      </div>
-      <div class="md3-card-body">
-        <div class="row g-3 small mb-3">
-          <div class="col-4"><div class="text-muted">Welcome Kit Received</div><div class="fw-bold">{{ haji.welcome_kit_received|yesno:"Yes,No" }}</div></div>
-          <div class="col-4"><div class="text-muted">Received Date</div><div class="fw-semibold tabular-nums">{{ haji.welcome_kit_date|date:"d-M-Y"|default:"—" }}</div></div>
-          <div class="col-4"><div class="text-muted">Handed Over By</div><div class="fw-semibold">{{ haji.welcome_kit_handed_by|default:"—" }}</div></div>
-          {% if haji.welcome_kit_remarks %}
-          <div class="col-12"><span class="text-muted">Remarks:</span> {{ haji.welcome_kit_remarks }}</div>
-          {% endif %}
-        </div>
-
         {% if request.user.can_manage_operations %}
         <div class="pt-2 border-top no-print">
           <button class="md3-btn md3-btn-sm md3-btn-tonal" type="button" data-bs-toggle="collapse" data-bs-target="#checklistUpdateCollapse">
-            Update Verification &amp; Welcome Kit Checklist
+            Update KYC &amp; Vaccination Checklist
           </button>
           <div class="collapse mt-3" id="checklistUpdateCollapse">
             <form method="post" action="{% url 'hajis:checklist_update' haji.pk %}" enctype="multipart/form-data" class="p-3 rounded-3 border" style="background: var(--md-sys-color-surface-container);">
@@ -403,12 +426,7 @@
                 <div class="col-6"><label class="md3-field-label">Vaccination Date</label>{{ checklist_form.vaccination_date }}</div>
                 <div class="col-6"><label class="md3-field-label">Vaccination Certificate</label>{{ checklist_form.vaccination_certificate }}</div>
                 <div class="col-12"><label class="md3-field-label">Vaccination Remarks</label>{{ checklist_form.vaccination_remarks }}</div>
-                <div class="col-12 pt-2">
-                  <label class="d-flex align-items-center gap-2 small fw-semibold">{{ checklist_form.welcome_kit_received }} <span>Welcome Kit Received?</span></label>
-                </div>
-                <div class="col-6"><label class="md3-field-label">Received Date</label>{{ checklist_form.welcome_kit_date }}</div>
-                <div class="col-6"><label class="md3-field-label">Handed Over By</label>{{ checklist_form.welcome_kit_handed_by }}</div>
-                <div class="col-12"><label class="md3-field-label">Welcome Kit Remarks</label>{{ checklist_form.welcome_kit_remarks }}</div>
+                <div class="col-12"><label class="md3-field-label">Welcome Kit Notes</label>{{ checklist_form.welcome_kit_remarks }}</div>
               </div>
               <div class="mt-3 text-end"><button type="submit" class="md3-btn md3-btn-sm md3-btn-primary">Save Checklist</button></div>
             </form>
@@ -418,7 +436,287 @@
       </div>
     </div>
   </div>
+
+  <!-- Card 6: Welcome Kit Handover & Real-Time OTP Verification -->
+  <div class="col-12 col-lg-6">
+    <div class="md3-card h-100" id="welcomeKitCard">
+      <div class="md3-card-header flex-wrap gap-2">
+        <h3 class="md3-card-title">
+          <span class="material-symbols-outlined">card_giftcard</span>
+          <span>Card 6: Welcome Kit Handover</span>
+        </h3>
+        <span id="wkStatusBadge" class="md3-badge {{ wk_handover.status_badge_class }}">{{ wk_handover.get_handover_status_display }}</span>
+      </div>
+      <div class="md3-card-body">
+        <div class="row g-3 small mb-3">
+          <div class="col-6"><div class="text-muted">Haji Name</div><div class="fw-bold">{{ haji.display_name }}</div></div>
+          <div class="col-6"><div class="text-muted">Registration No</div><div class="fw-bold tabular-nums">{{ haji.formatted_serial }}</div></div>
+          <div class="col-6"><div class="text-muted">Registered Mobile</div><div class="fw-semibold tabular-nums">{{ wk_masked_mobile|default:"Not Provided" }}</div></div>
+          <div class="col-6"><div class="text-muted">OTP Status</div><div class="fw-semibold" id="wkOtpStatusLabel">{{ wk_handover.get_otp_status_display }}</div></div>
+          <div class="col-6">
+            <div class="text-muted">Handover Date &amp; Time</div>
+            <div class="fw-semibold tabular-nums" id="wkDeliveredAtLabel">
+              {% if wk_handover.delivered_at %}{{ wk_handover.delivered_at|date:"d-M-Y H:i" }}{% elif haji.welcome_kit_date %}{{ haji.welcome_kit_date|date:"d-M-Y" }}{% else %}—{% endif %}
+            </div>
+          </div>
+          <div class="col-6">
+            <div class="text-muted">Handed Over By</div>
+            <div class="fw-semibold" id="wkHandedByLabel">
+              {% if wk_handover.handed_over_by %}{{ wk_handover.handed_over_by.display_name }}{% else %}{{ haji.welcome_kit_handed_by|default:"—" }}{% endif %}
+            </div>
+          </div>
+          {% if haji.welcome_kit_remarks or wk_handover.remarks %}
+          <div class="col-12"><span class="text-muted">Remarks:</span> {{ wk_handover.remarks|default:haji.welcome_kit_remarks }}</div>
+          {% endif %}
+        </div>
+
+        <div id="wkAlertBox" class="alert small rounded-3 py-2 px-3 d-none mb-3"></div>
+
+        {% if wk_handover.handover_status == 'DELIVERED' or haji.welcome_kit_received %}
+        <div class="alert alert-success small rounded-3 py-2 px-3 mb-3">
+          <strong>Welcome Kit Successfully Delivered!</strong>
+          {% if wk_handover.verified_at %} Verified on {{ wk_handover.verified_at|date:"d-M-Y H:i" }}{% endif %}
+          {% if wk_handover.is_exception_handover %}<div class="mt-1">Offline Exception: {{ wk_handover.exception_reason }}</div>{% endif %}
+        </div>
+        {% elif request.user.can_verify_welcome_kit %}
+        <div class="d-flex flex-wrap gap-2 no-print mb-3">
+          <button type="button"
+                  id="sendWelcomeKitOtpBtn"
+                  class="md3-btn md3-btn-primary"
+                  data-send-url="{% url 'hajis:welcome_kit_send_otp' haji.pk %}"
+                  data-verify-url="{% url 'hajis:welcome_kit_verify_otp' haji.pk %}"
+                  data-haji-name="{{ haji.display_name }}"
+                  data-masked-mobile="{{ wk_masked_mobile }}">
+            <span class="material-symbols-outlined" style="font-size:18px;">sms</span>
+            <span>Send Welcome Kit OTP</span>
+          </button>
+          {% if wk_active_attempt %}
+          <button type="button" class="md3-btn md3-btn-tonal" data-bs-toggle="modal" data-bs-target="#wkOtpVerifyModal">
+            Enter Active OTP
+          </button>
+          {% endif %}
+        </div>
+        {% endif %}
+
+        {% if request.user.can_authorize_welcome_kit_exception and wk_handover.handover_status != 'DELIVERED' and not haji.welcome_kit_received %}
+        <div class="pt-2 border-top no-print mb-3">
+          <button class="md3-btn md3-btn-sm md3-btn-outlined" type="button" data-bs-toggle="collapse" data-bs-target="#wkExceptionCollapse">
+            Admin Offline Exception Handover
+          </button>
+          <div class="collapse mt-2" id="wkExceptionCollapse">
+            <form method="post" action="{% url 'hajis:welcome_kit_exception' haji.pk %}" class="p-3 rounded-3 border bg-light">
+              {% csrf_token %}
+              <div class="mb-2">
+                <label class="md3-field-label">Mandatory Exception Reason (min 10 chars)</label>
+                <textarea name="exception_reason" rows="2" class="md3-input" required placeholder="Explain why SMS OTP could not be completed"></textarea>
+              </div>
+              <div class="mb-2">
+                <label class="md3-field-label">Handover Remarks (Optional)</label>
+                <input type="text" name="remarks" class="md3-input" placeholder="e.g. Bag, Ihram handed over in office">
+              </div>
+              <button type="submit" class="md3-btn md3-btn-sm md3-btn-primary">Authorize Exception &amp; Mark Delivered</button>
+            </form>
+          </div>
+        </div>
+        {% endif %}
+
+        <!-- Per-Haji Welcome Kit Audit History -->
+        <div class="pt-2 border-top">
+          <div class="small fw-bold text-muted mb-2">HANDOVER &amp; OTP HISTORY</div>
+          <div class="table-responsive">
+            <table class="table table-sm small mb-0">
+              <thead><tr><th>Date &amp; Time</th><th>Staff</th><th>OTP Status</th><th>Handover</th></tr></thead>
+              <tbody>
+                {% for log in wk_audit_logs %}
+                <tr>
+                  <td class="tabular-nums">{{ log.created_at|date:"d-M H:i" }}</td>
+                  <td>{{ log.actor.display_name|default:"—" }}</td>
+                  <td>{{ log.otp_status|default:"—" }}</td>
+                  <td>{{ log.handover_status|default:"—" }}</td>
+                </tr>
+                {% empty %}
+                <tr><td colspan="4" class="text-muted text-center py-2">No OTP activity recorded yet.</td></tr>
+                {% endfor %}
+              </tbody>
+            </table>
+          </div>
+        </div>
+      </div>
+    </div>
+  </div>
 </div>
+
+<!-- Welcome Kit OTP Verification Modal -->
+<div class="modal fade" id="wkOtpVerifyModal" tabindex="-1" aria-hidden="true">
+  <div class="modal-dialog modal-dialog-centered">
+    <div class="modal-content rounded-4 border-0 shadow-lg">
+      <div class="modal-header border-bottom">
+        <h5 class="modal-title fw-bold d-flex align-items-center gap-2">
+          <span class="material-symbols-outlined text-primary">verified_user</span>
+          <span>Verify Welcome Kit OTP</span>
+        </h5>
+        <button type="button" class="btn-close" data-bs-dismiss="modal" aria-label="Close"></button>
+      </div>
+      <div class="modal-body">
+        <div class="p-3 rounded-3 mb-3 small" style="background: var(--md-sys-color-surface-container);">
+          <div><strong>Haji:</strong> {{ haji.display_name }} ({{ haji.formatted_serial }})</div>
+          <div><strong>Registered Mobile:</strong> <span id="wkModalMobile" class="fw-bold tabular-nums">{{ wk_masked_mobile }}</span></div>
+          <div class="mt-1"><strong>Expires in:</strong> <span id="wkModalCountdown" class="fw-bold text-primary tabular-nums">--:--</span></div>
+        </div>
+
+        <div id="wkModalFeedback" class="alert small rounded-3 py-2 px-3 d-none"></div>
+
+        <div class="mb-3">
+          <label class="md3-field-label" for="wkOtpInput">Enter 6-Digit OTP Received by Haji</label>
+          <input id="wkOtpInput" type="text" inputmode="numeric" maxlength="6" autocomplete="one-time-code" class="md3-input text-center fs-4 fw-bold letter-spacing-2" placeholder="000000">
+        </div>
+        <div class="mb-2">
+          <label class="md3-field-label" for="wkRemarksInput">Handover Remarks (Optional)</label>
+          <input id="wkRemarksInput" type="text" class="md3-input" placeholder="e.g. Kit bag, Ihram &amp; ID badge handed over">
+        </div>
+      </div>
+      <div class="modal-footer border-top justify-content-between">
+        <button type="button" id="wkResendOtpBtn" class="md3-btn md3-btn-tonal" disabled>
+          Resend OTP <span id="wkResendCooldown"></span>
+        </button>
+        <button type="button" id="wkVerifyOtpBtn" class="md3-btn md3-btn-primary">
+          Verify OTP &amp; Complete Handover
+        </button>
+      </div>
+    </div>
+  </div>
+</div>
+
+<script>
+document.addEventListener('DOMContentLoaded', () => {
+  const sendBtn = document.getElementById('sendWelcomeKitOtpBtn');
+  if (!sendBtn) return;
+
+  const csrfToken = document.querySelector('#checklistUpdateCollapse input[name="csrfmiddlewaretoken"], input[name="csrfmiddlewaretoken"]')?.value || '';
+  const modalEl = document.getElementById('wkOtpVerifyModal');
+  const modal = modalEl && typeof bootstrap !== 'undefined' ? new bootstrap.Modal(modalEl) : null;
+  const otpInput = document.getElementById('wkOtpInput');
+  const remarksInput = document.getElementById('wkRemarksInput');
+  const verifyBtn = document.getElementById('wkVerifyOtpBtn');
+  const resendBtn = document.getElementById('wkResendOtpBtn');
+  const resendCdEl = document.getElementById('wkResendCooldown');
+  const countdownEl = document.getElementById('wkModalCountdown');
+  const feedbackEl = document.getElementById('wkModalFeedback');
+  const cardAlertEl = document.getElementById('wkAlertBox');
+
+  let expiryTimer = null;
+  let cooldownTimer = null;
+
+  const showMsg = (el, text, isErr) => {
+    if (!el) return;
+    el.textContent = text;
+    el.className = `alert small rounded-3 py-2 px-3 ${isErr ? 'alert-danger' : 'alert-success'}`;
+  };
+
+  const startTimers = (expiryIso, cooldownSec) => {
+    if (expiryTimer) clearInterval(expiryTimer);
+    if (cooldownTimer) clearInterval(cooldownTimer);
+
+    const expiryMs = new Date(expiryIso).getTime();
+    const tickExpiry = () => {
+      const rem = Math.max(0, Math.floor((expiryMs - Date.now()) / 1000));
+      const m = String(Math.floor(rem / 60)).padStart(2, '0');
+      const s = String(rem % 60).padStart(2, '0');
+      if (countdownEl) countdownEl.textContent = rem > 0 ? `${m}:${s}` : 'OTP Expired';
+      if (rem <= 0) clearInterval(expiryTimer);
+    };
+    tickExpiry();
+    expiryTimer = setInterval(tickExpiry, 1000);
+
+    let cd = Number(cooldownSec || 45);
+    const tickCd = () => {
+      if (!resendBtn) return;
+      if (cd > 0) {
+        resendBtn.disabled = true;
+        if (resendCdEl) resendCdEl.textContent = `(${cd}s)`;
+        cd -= 1;
+      } else {
+        resendBtn.disabled = false;
+        if (resendCdEl) resendCdEl.textContent = '';
+        clearInterval(cooldownTimer);
+      }
+    };
+    tickCd();
+    cooldownTimer = setInterval(tickCd, 1000);
+  };
+
+  const dispatchOtp = (isResend) => {
+    sendBtn.disabled = true;
+    if (resendBtn) resendBtn.disabled = true;
+    const fd = new FormData();
+    if (isResend) fd.append('resend', '1');
+
+    fetch(sendBtn.dataset.sendUrl, {
+      method: 'POST',
+      headers: { 'X-CSRFToken': csrfToken, 'X-Requested-With': 'XMLHttpRequest' },
+      body: fd,
+    })
+      .then((r) => r.json().then((d) => ({ ok: r.ok, d })))
+      .then(({ ok, d }) => {
+        sendBtn.disabled = false;
+        if (!ok || !d.ok) {
+          const msg = d.error || 'Failed to send OTP.';
+          showMsg(feedbackEl, msg, true);
+          showMsg(cardAlertEl, msg, true);
+          if (resendBtn) resendBtn.disabled = false;
+          return;
+        }
+        document.getElementById('wkStatusBadge').textContent = d.handover_status_label || 'Verification Pending';
+        document.getElementById('wkOtpStatusLabel').textContent = d.otp_status_label || 'OTP Sent';
+        showMsg(feedbackEl, `OTP dispatched to ${d.masked_mobile}.`, false);
+        startTimers(d.expires_at, d.cooldown_seconds);
+        if (otpInput) otpInput.value = '';
+        if (modal && !modalEl.classList.contains('show')) modal.show();
+      })
+      .catch(() => {
+        sendBtn.disabled = false;
+        showMsg(cardAlertEl, 'Network error while requesting SMS OTP.', true);
+      });
+  };
+
+  sendBtn.addEventListener('click', () => dispatchOtp(false));
+  if (resendBtn) resendBtn.addEventListener('click', () => dispatchOtp(true));
+
+  if (verifyBtn) {
+    verifyBtn.addEventListener('click', () => {
+      const code = (otpInput?.value || '').trim();
+      verifyBtn.disabled = true;
+      const fd = new FormData();
+      fd.append('otp', code);
+      fd.append('remarks', (remarksInput?.value || '').trim());
+
+      fetch(sendBtn.dataset.verifyUrl, {
+        method: 'POST',
+        headers: { 'X-CSRFToken': csrfToken, 'X-Requested-With': 'XMLHttpRequest' },
+        body: fd,
+      })
+        .then((r) => r.json().then((d) => ({ ok: r.ok, d })))
+        .then(({ ok, d }) => {
+          verifyBtn.disabled = false;
+          if (!ok || !d.ok) {
+            showMsg(feedbackEl, d.error || 'OTP verification failed.', true);
+            return;
+          }
+          showMsg(feedbackEl, d.message || 'Welcome Kit Successfully Delivered!', false);
+          setTimeout(() => window.location.reload(), 900);
+        })
+        .catch(() => {
+          verifyBtn.disabled = false;
+          showMsg(feedbackEl, 'Network error verifying OTP.', true);
+        });
+    });
+  }
+
+  {% if wk_active_attempt %}
+  startTimers('{{ wk_active_attempt.expires_at|date:"c" }}', 15);
+  {% endif %}
+});
+</script>
 
 <!-- Agent Information Card -->
 <div class="md3-card mb-4">
@@ -573,8 +871,14 @@
 
 <!-- SECURE DOCUMENTS VAULT -->
 <div class="md3-card">
-  <div class="md3-card-header">
+  <div class="md3-card-header flex-wrap gap-2">
     <h3 class="md3-card-title"><span class="material-symbols-outlined">folder_shared</span><span>Documents &amp; Attachments</span></h3>
+    {% if request.user.can_upload_identity_docs or request.user.can_manage_operations %}
+    <a href="{% url 'documents:ocr_center' %}?haji={{ haji.pk }}" class="md3-btn md3-btn-sm md3-btn-tonal no-print">
+      <span class="material-symbols-outlined" style="font-size:17px;">document_scanner</span>
+      <span>Upload &amp; Auto-Extract (OCR)</span>
+    </a>
+    {% endif %}
   </div>
   <div class="md3-card-body">
     <div class="row g-4">
@@ -612,7 +916,10 @@
                   {% endwith %}
                 </div>
               </div>
-              <div class="d-flex gap-2">
+              <div class="d-flex gap-2 flex-wrap">
+                {% if doc.document_type in doc.OCR_DOCUMENT_TYPES %}
+                <a href="{% url 'documents:ocr_review' doc.pk %}" class="md3-btn md3-btn-sm md3-btn-primary">Review OCR</a>
+                {% endif %}
                 <a href="{% url 'documents:serve_document' doc.pk %}" target="_blank" class="md3-btn md3-btn-sm md3-btn-outlined">Preview</a>
                 <a href="{% url 'documents:serve_document' doc.pk %}?download=1" class="md3-btn md3-btn-sm md3-btn-tonal">Download</a>
                 {% if request.user.can_manage_hajis %}

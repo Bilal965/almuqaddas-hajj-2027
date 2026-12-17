@@ -155,8 +155,16 @@ class HajiModuleTests(MultiTenantTestCase):
         self.assertFalse(haji.is_vaccinated)
         self.assertFalse(haji.welcome_kit_received)
 
-        # Operations staff can update checklist & upload vaccination certificate
+        # Operations staff can update KYC & vaccination checklist, but CANNOT bypass Welcome Kit OTP via manual checkbox
         self.client.force_login(self.ops_staff)
+        bypass_resp = self.client.post(
+            reverse('hajis:checklist_update', kwargs={'pk': haji.pk}),
+            {'aadhaar_linked_status': 'YES', 'welcome_kit_received': 'on'},
+        )
+        self.assertRedirects(bypass_resp, reverse('hajis:detail', kwargs={'pk': haji.pk}))
+        haji.refresh_from_db()
+        self.assertFalse(haji.welcome_kit_received)
+
         cert = SimpleUploadedFile('vax.pdf', b'%PDF-1.4\nVaxCert', content_type='application/pdf')
         resp = self.client.post(
             reverse('hajis:checklist_update', kwargs={'pk': haji.pk}),
@@ -167,10 +175,7 @@ class HajiModuleTests(MultiTenantTestCase):
                 'vaccination_date': '2026-10-15',
                 'vaccination_remarks': 'Meningococcal ACYW135 completed',
                 'vaccination_certificate': cert,
-                'welcome_kit_received': 'on',
-                'welcome_kit_date': '2026-11-01',
-                'welcome_kit_handed_by': 'Tariq Ops',
-                'welcome_kit_remarks': 'Bag, Ihram, ID card handed over',
+                'welcome_kit_remarks': 'Bag, Ihram prepared for OTP handover',
             },
         )
         self.assertRedirects(resp, reverse('hajis:detail', kwargs={'pk': haji.pk}))
@@ -178,8 +183,7 @@ class HajiModuleTests(MultiTenantTestCase):
         self.assertEqual(haji.aadhaar_linked_status, 'YES')
         self.assertEqual(haji.pan_linked_status, 'NO')
         self.assertTrue(haji.is_vaccinated)
-        self.assertTrue(haji.welcome_kit_received)
-        self.assertEqual(haji.welcome_kit_handed_by, 'Tariq Ops')
+        self.assertFalse(haji.welcome_kit_received)
         self.assertTrue(haji.documents.filter(document_type=HajiDocument.TYPE_VACCINATION).exists())
 
         # Accounts staff cannot update checklist (403)
@@ -616,4 +620,227 @@ class HajiModuleTests(MultiTenantTestCase):
                 content_type='application/json',
             ).json()['valid']
         )
+
+    def test_welcome_kit_real_sms_otp_verification_security_reports_and_isolation(self):
+        import io
+        import json
+        import urllib.error
+        from datetime import timedelta
+        from unittest.mock import patch
+        from django.core.exceptions import ValidationError as DjValidationError
+        from django.test import override_settings
+        from django.utils import timezone
+        from hajis.models import WelcomeKitAuditLog, WelcomeKitHandover, WelcomeKitOTPAttempt
+        from platform_core.tenant_provisioning import TenantProvisioningService
+        from tenant_core.state import use_tenant
+
+        haji = Haji.objects.create(
+            full_name='Tariq',
+            surname='Mehmood',
+            contact_number='+91 9820123456',
+            passport_number='V2792612',
+            city='Mumbai',
+            country='India',
+        )
+        booking = Booking.objects.create(
+            haji=haji,
+            package=self.pkg,
+            agent=self.agent,
+            package_rate_snapshot=Decimal('575000.00'),
+            agreement_amount=Decimal('575000.00'),
+            room_sharing='Quad',
+            booking_date=datetime.date.today(),
+        )
+        send_url = reverse('hajis:welcome_kit_send_otp', kwargs={'pk': haji.pk})
+        verify_url = reverse('hajis:welcome_kit_verify_otp', kwargs={'pk': haji.pk})
+
+        # 1. RBAC: Accounts Staff cannot send/verify OTP or access Welcome Kit reports; Ops staff cannot authorize exception
+        self.client.force_login(self.accounts_staff)
+        self.assertEqual(self.client.post(send_url).status_code, 403)
+        self.assertEqual(self.client.post(verify_url, {'otp': '123456'}).status_code, 403)
+        self.assertEqual(self.client.get(reverse('hajis:welcome_kit_reports')).status_code, 403)
+
+        self.client.force_login(self.ops_staff)
+        self.assertEqual(
+            self.client.post(
+                reverse('hajis:welcome_kit_exception', kwargs={'pk': haji.pk}),
+                {'exception_reason': 'Testing unauthorized bypass attempt'},
+            ).status_code,
+            403,
+        )
+
+        # 2. Missing mobile number prevents OTP generation
+        no_mob_haji = Haji.objects.create(full_name='NoMobile', surname='Pilgrim', contact_number='', city='Pune')
+        res_nomob = self.client.post(reverse('hajis:welcome_kit_send_otp', kwargs={'pk': no_mob_haji.pk}))
+        self.assertEqual(res_nomob.status_code, 400)
+        self.assertIn('registered mobile number', res_nomob.json()['error'].lower())
+
+        # 3. Unconfigured / failing SMS provider refuses to mark OTP sent
+        with override_settings(SMS_PROVIDER='unconfigured'):
+            fail_unconf = self.client.post(send_url)
+            self.assertEqual(fail_unconf.status_code, 400)
+            self.assertEqual(WelcomeKitOTPAttempt.objects.filter(haji=haji, status=WelcomeKitOTPAttempt.STATUS_SENT).count(), 0)
+
+        sent_sms_payloads = []
+
+        class _FakeHTTPResp:
+            status = 200
+
+            def __init__(self, payload_dict):
+                self._raw = json.dumps(payload_dict).encode('utf-8')
+
+            def read(self):
+                return self._raw
+
+            def __enter__(self):
+                return self
+
+            def __exit__(self, *args):
+                return False
+
+        def _fake_urlopen(req, timeout=15):
+            body = json.loads(req.data.decode('utf-8'))
+            sent_sms_payloads.append(body)
+            return _FakeHTTPResp({'return': True, 'request_id': f'FAST2-{len(sent_sms_payloads)}'})
+
+        # Configure Fast2SMS provider cleanly; test SMS failure first, then real delivery
+        def _failing_urlopen(req, timeout=15):
+            raise urllib.error.HTTPError(req.full_url, 502, 'Bad Gateway', {}, io.BytesIO(b'Gateway Down'))
+
+        with override_settings(SMS_PROVIDER='fast2sms', SMS_API_KEY='test-key-xyz'):
+            with patch('urllib.request.urlopen', side_effect=_failing_urlopen):
+                fail_sms = self.client.post(send_url)
+                self.assertEqual(fail_sms.status_code, 400)
+                self.assertTrue(
+                    WelcomeKitOTPAttempt.objects.filter(haji=haji, status=WelcomeKitOTPAttempt.STATUS_SMS_FAILED).exists()
+                )
+                hw = WelcomeKitHandover.objects.get(haji=haji)
+                self.assertNotEqual(hw.handover_status, WelcomeKitHandover.STATUS_VERIFICATION_PENDING)
+
+            # 4. Successful OTP send goes ONLY to registered DB mobile (ignores tampered phone param!), stores only hash
+            with patch('urllib.request.urlopen', side_effect=_fake_urlopen):
+                ok_send = self.client.post(send_url, {'mobile': '9999999999'})
+                self.assertEqual(ok_send.status_code, 200)
+                send_json = ok_send.json()
+                self.assertTrue(send_json['ok'])
+                self.assertEqual(send_json['handover_status'], WelcomeKitHandover.STATUS_VERIFICATION_PENDING)
+                self.assertEqual(sent_sms_payloads[-1]['numbers'], '9820123456')
+                otp_1 = sent_sms_payloads[-1]['variables_values']
+                self.assertEqual(len(otp_1), 6)
+
+                att_1 = WelcomeKitOTPAttempt.objects.filter(haji=haji, status=WelcomeKitOTPAttempt.STATUS_SENT).latest('id')
+                self.assertNotIn(otp_1, att_1.otp_hash)
+                self.assertNotIn(otp_1, json.dumps(send_json))
+                for log_row in WelcomeKitAuditLog.objects.filter(haji=haji):
+                    self.assertNotIn(otp_1, log_row.details)
+
+                # 5. Cooldown prevents immediate resend
+                cd_resp = self.client.post(send_url, {'resend': '1'})
+                self.assertEqual(cd_resp.status_code, 400)
+                self.assertIn('wait', cd_resp.json()['error'].lower())
+
+                # 6. Incorrect OTP increments failure count and does NOT mark delivered
+                bad_otp = '000000' if otp_1 != '000000' else '111111'
+                wrong_res = self.client.post(verify_url, {'otp': bad_otp})
+                self.assertEqual(wrong_res.status_code, 400)
+                haji.refresh_from_db()
+                self.assertFalse(haji.welcome_kit_received)
+                att_1.refresh_from_db()
+                self.assertEqual(att_1.failed_attempts, 1)
+
+                # 7. Resend after cooldown invalidates otp_1 cleanly
+                WelcomeKitOTPAttempt.objects.filter(pk=att_1.pk).update(requested_at=timezone.now() - timedelta(minutes=2))
+                resend_ok = self.client.post(send_url, {'resend': '1'})
+                self.assertEqual(resend_ok.status_code, 200)
+                otp_2 = sent_sms_payloads[-1]['variables_values']
+                att_1.refresh_from_db()
+                self.assertEqual(att_1.status, WelcomeKitOTPAttempt.STATUS_SUPERSEDED)
+                self.assertTrue(att_1.is_consumed)
+
+                # Old invalidated OTP is rejected
+                self.assertEqual(self.client.post(verify_url, {'otp': otp_1}).status_code, 400)
+
+                # 8. Expired OTP rejected cleanly using server timestamp
+                att_2 = WelcomeKitOTPAttempt.objects.filter(haji=haji, status=WelcomeKitOTPAttempt.STATUS_SENT).latest('id')
+                WelcomeKitOTPAttempt.objects.filter(pk=att_2.pk).update(
+                    requested_at=timezone.now() - timedelta(minutes=10),
+                    expires_at=timezone.now() - timedelta(minutes=5),
+                )
+                exp_res = self.client.post(verify_url, {'otp': otp_2})
+                self.assertEqual(exp_res.status_code, 400)
+                self.assertIn('expired', exp_res.json()['error'].lower())
+
+                # 9. Fresh OTP verified cleanly -> marks Successfully Delivered & cannot be reused
+                fresh_res = self.client.post(send_url, {'resend': '1'})
+                self.assertEqual(fresh_res.status_code, 200)
+                otp_3 = sent_sms_payloads[-1]['variables_values']
+
+                ver_ok = self.client.post(verify_url, {'otp': otp_3, 'remarks': 'Kit bag handed over after OTP'})
+                self.assertEqual(ver_ok.status_code, 200)
+                self.assertEqual(ver_ok.json()['message'], 'Welcome Kit Successfully Delivered!')
+
+                haji.refresh_from_db()
+                self.assertTrue(haji.welcome_kit_received)
+                self.assertEqual(haji.welcome_kit_handed_by, self.ops_staff.display_name)
+                hw.refresh_from_db()
+                self.assertEqual(hw.handover_status, WelcomeKitHandover.STATUS_DELIVERED)
+
+                # Replay of used OTP rejected
+                self.assertEqual(self.client.post(verify_url, {'otp': otp_3}).status_code, 400)
+
+        # 10. Audit log immutability check
+        audit_row = WelcomeKitAuditLog.objects.filter(haji=haji, event_type=WelcomeKitAuditLog.EVENT_HANDOVER_DELIVERED).first()
+        self.assertIsNotNone(audit_row)
+        with self.assertRaises(DjValidationError):
+            audit_row.details = 'Tampered'
+            audit_row.save()
+        with self.assertRaises(DjValidationError):
+            audit_row.delete()
+
+        # 11. Company Admin offline exception path works cleanly on another Haji with mandatory reason
+        exc_haji = Haji.objects.create(full_name='Offline', surname='Pilgrim', contact_number='9820999888', city='Delhi')
+        tenant_admin = CustomUser.objects.get(username='tenant_admin')
+        self.client.force_login(tenant_admin)
+        short_exc = self.client.post(
+            reverse('hajis:welcome_kit_exception', kwargs={'pk': exc_haji.pk}),
+            {'exception_reason': 'short'},
+        )
+        self.assertRedirects(short_exc, reverse('hajis:detail', kwargs={'pk': exc_haji.pk}))
+        exc_haji.refresh_from_db()
+        self.assertFalse(exc_haji.welcome_kit_received)
+
+        self.client.post(
+            reverse('hajis:welcome_kit_exception', kwargs={'pk': exc_haji.pk}),
+            {'exception_reason': 'Pilgrim mobile handset lost at airport counter; Admin verified passport in person.'},
+        )
+        exc_haji.refresh_from_db()
+        self.assertTrue(exc_haji.welcome_kit_received)
+
+        # 12. Reports + Excel/PDF exports + Booking/Payment integrity + Tenant Isolation
+        rep_html = self.client.get(reverse('hajis:welcome_kit_reports'))
+        self.assertEqual(rep_html.status_code, 200)
+        self.assertContains(rep_html, 'Tariq Mehmood')
+        self.assertEqual(self.client.get(reverse('hajis:welcome_kit_reports'), {'export': 'excel'}).status_code, 200)
+        self.assertEqual(self.client.get(reverse('hajis:welcome_kit_reports'), {'export': 'pdf'}).status_code, 200)
+
+        booking.refresh_from_db()
+        self.assertEqual(booking.agreement_amount, Decimal('575000.00'))
+
+        comp2 = TenantProvisioningService.provision_company(
+            name='Noor Travels',
+            short_name='Noor',
+            slug='noor_travels',
+            subdomain='noortravels',
+            official_email='noor@test.local',
+            country='India',
+            plan=self.plan,
+            admin_username='noor_admin',
+            admin_password='NoorPassword123!',
+        )
+        with use_tenant(comp2):
+            u2 = CustomUser.objects.get(username='noor_admin')
+        self.client.defaults['HTTP_HOST'] = 'noortravels.localhost'
+        self.client.force_login(u2)
+        self.assertEqual(self.client.post(send_url).status_code, 404)
+        self.assertNotContains(self.client.get(reverse('hajis:welcome_kit_reports')), 'Tariq Mehmood')
 

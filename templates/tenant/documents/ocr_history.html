@@ -1,0 +1,117 @@
+{% extends 'base.html' %}
+{% block title %}OCR Processing History — {{ crm_company_name }}{% endblock %}
+{% block page_heading %}Document OCR Processing History{% endblock %}
+
+{% block content %}
+<div class="md3-card mb-4">
+  <div class="md3-card-body">
+    <form method="get" class="row g-2 align-items-end">
+      <div class="col-12 col-md-4">
+        <label class="md3-field-label">Search Filename / Haji</label>
+        <input type="text" name="q" value="{{ q }}" class="md3-input" placeholder="Search document or Haji name">
+      </div>
+      <div class="col-6 col-md-3">
+        <label class="md3-field-label">Document Type</label>
+        <select name="doc_type" class="md3-select">
+          <option value="">All Types</option>
+          {% for code, label in doc_type_choices %}
+          <option value="{{ code }}" {% if doc_type_filter == code %}selected{% endif %}>{{ label }}</option>
+          {% endfor %}
+        </select>
+      </div>
+      <div class="col-6 col-md-3">
+        <label class="md3-field-label">Processing Status</label>
+        <select name="status" class="md3-select">
+          <option value="">All Statuses</option>
+          {% for code, label in status_choices %}
+          <option value="{{ code }}" {% if status_filter == code %}selected{% endif %}>{{ label }}</option>
+          {% endfor %}
+        </select>
+      </div>
+      <div class="col-12 col-md-2 d-flex gap-2">
+        <button type="submit" class="md3-btn md3-btn-primary w-100">Filter</button>
+        <a href="{% url 'documents:ocr_center' %}" class="md3-btn md3-btn-tonal text-nowrap">+ Upload</a>
+      </div>
+    </form>
+  </div>
+</div>
+
+<div class="md3-card">
+  <div class="table-responsive">
+    <table class="md3-table">
+      <thead>
+        <tr>
+          <th>Document</th>
+          <th>Document Type</th>
+          <th>Haji</th>
+          <th>Uploaded By / Date</th>
+          <th>Processing</th>
+          <th>Confirmation</th>
+          <th>Extracted Fields (Masked)</th>
+          <th class="text-end">Actions</th>
+        </tr>
+      </thead>
+      <tbody>
+        {% for row in rows %}
+        <tr>
+          <td>
+            <div class="fw-semibold text-truncate" style="max-width:190px;">{{ row.doc.original_filename }}</div>
+            {% if row.doc.ocr_error %}
+            <div class="small text-danger text-truncate" style="max-width:210px;" title="{{ row.doc.ocr_error }}">{{ row.doc.ocr_error }}</div>
+            {% endif %}
+          </td>
+          <td>{{ row.doc.get_document_type_display }}</td>
+          <td>
+            {% if row.doc.haji %}
+            <a href="{% url 'hajis:detail' row.doc.haji_id %}" class="fw-semibold text-decoration-none">{{ row.doc.haji.formatted_serial }} · {{ row.doc.haji.display_name }}</a>
+            {% else %}
+            <span class="text-muted small">Unassigned</span>
+            {% endif %}
+          </td>
+          <td class="small">
+            <div>{{ row.doc.uploaded_by.display_name|default:"—" }}</div>
+            <div class="text-muted tabular-nums">{{ row.doc.uploaded_at|date:"d M Y, H:i" }}</div>
+          </td>
+          <td>
+            {% if row.doc.ocr_status == 'COMPLETED' %}
+            <span class="ocr-status-pill ocr-pill-green">{{ row.doc.get_processing_status_display }}</span>
+            {% elif row.doc.ocr_status == 'FAILED' %}
+            <span class="ocr-status-pill ocr-pill-red">{{ row.doc.get_processing_status_display }}</span>
+            {% else %}
+            <span class="ocr-status-pill ocr-pill-amber">{{ row.doc.get_processing_status_display }}</span>
+            {% endif %}
+          </td>
+          <td>
+            {% if row.extraction %}
+            <span class="md3-badge badge-neutral">{{ row.extraction.get_verification_status_display }}</span>
+            {% else %}
+            <span class="text-muted small">—</span>
+            {% endif %}
+          </td>
+          <td class="small" style="max-width:240px;">
+            {% for item in row.summary_items %}
+            <div class="text-truncate">{{ item }}</div>
+            {% empty %}
+            <span class="text-muted">No fields</span>
+            {% endfor %}
+          </td>
+          <td class="text-end">
+            <div class="d-inline-flex gap-1">
+              <a href="{% url 'documents:ocr_review' row.doc.pk %}" class="md3-btn md3-btn-sm md3-btn-tonal">Review</a>
+              <form method="post" action="{% url 'documents:ocr_retry' row.doc.pk %}">
+                {% csrf_token %}
+                <input type="hidden" name="next" value="review">
+                <input type="hidden" name="sync" value="1">
+                <button type="submit" class="md3-btn md3-btn-sm md3-btn-outlined">Retry</button>
+              </form>
+            </div>
+          </td>
+        </tr>
+        {% empty %}
+        <tr><td colspan="8" class="text-center py-4 text-muted">No OCR processing records found.</td></tr>
+        {% endfor %}
+      </tbody>
+    </table>
+  </div>
+</div>
+{% endblock %}

@@ -50,6 +50,18 @@ def _render_lines_to_png_bytes(lines, width=1200, line_height=42, font_size=26):
     return buf.getvalue()
 
 
+def _render_lines_to_digital_pdf_bytes(lines):
+    doc = pymupdf.open()
+    page = doc.new_page(width=600, height=800)
+    y = 50
+    for txt in lines:
+        page.insert_text((40, y), txt, fontsize=11)
+        y += 22
+    pdf_bytes = doc.tobytes()
+    doc.close()
+    return pdf_bytes
+
+
 def _render_lines_to_pdf_bytes(lines):
     png_bytes = _render_lines_to_png_bytes(lines)
     doc = pymupdf.open()
@@ -467,3 +479,288 @@ class DocumentSecurityAndOCRTests(MultiTenantTestCase):
             self.client.get(reverse('documents:serve_document', kwargs={'doc_id': fail_data['doc_id']})).status_code,
             404,
         )
+
+    @override_settings(OCR_ASYNC_ENABLED=False)
+    def test_auto_detect_and_confirm_visa_flight_insurance_agreement_and_smart_matching(self):
+        from agreements.models import ModelAgreement
+        from bookings.models import Booking
+        from documents.models import DocumentFieldExtraction
+        from hajis.models import Haji, HajiFlightTicket, HajiTravelInsurance, HajiVisa
+        from payments.models import PaymentTransaction
+
+        haji = Haji.objects.create(
+            full_name='Zaid',
+            surname='Siddiqui',
+            contact_number='9820055566',
+            passport_number='VA792612',
+            city='Mumbai',
+            country='India',
+        )
+        booking = Booking.objects.create(
+            haji=haji,
+            package=self.pkg,
+            agent=self.agent,
+            package_rate_snapshot=Decimal('450000.00'),
+            agreement_amount=Decimal('430000.00'),
+            room_sharing='Quad',
+            booking_date=datetime.date.today(),
+        )
+
+        # Accounts staff is blocked from OCR Center & History
+        self.client.force_login(self.accounts_staff)
+        self.assertEqual(self.client.get(reverse('documents:ocr_center')).status_code, 403)
+        self.assertEqual(self.client.get(reverse('documents:ocr_history')).status_code, 403)
+
+        self.client.force_login(self.booking_staff)
+
+        # 1. Saudi Umrah Visa PNG uploaded with AUTO detection -> auto-detects VISA & proposes exact Haji by Passport No
+        visa_png = _render_lines_to_png_bytes([
+            'KINGDOM OF SAUDI ARABIA',
+            'MINISTRY OF FOREIGN AFFAIRS',
+            'UMRAH VISA',
+            'Visa No: KSA99887766',
+            'Visa Holder Name: ZAID SIDDIQUI',
+            'Passport No: va792612',
+            'Visa Type: Umrah Visa',
+            'Entry Type: Single Entry',
+            'Duration of Stay: 30 Days',
+            'Issue Date: 01/05/2026',
+            'Expiry Date: 30/05/2026',
+            'Visa Status: Valid',
+        ])
+        up_visa = self.client.post(
+            reverse('documents:ocr_center'),
+            {
+                'document_type': 'AUTO',
+                'sync': '1',
+                'file': SimpleUploadedFile('saudi_visa.png', visa_png, content_type='image/png'),
+            },
+        )
+        self.assertEqual(up_visa.status_code, 302)
+        visa_doc = HajiDocument.objects.order_by('-id').first()
+        self.assertEqual(visa_doc.document_type, HajiDocument.TYPE_VISA)
+        # Never automatically attaches or marks official verification without confirmation
+        self.assertIsNone(visa_doc.haji_id)
+        self.assertEqual(HajiVisa.objects.count(), 0)
+
+        rev_get = self.client.get(reverse('documents:ocr_review', kwargs={'doc_id': visa_doc.pk}))
+        self.assertEqual(rev_get.status_code, 200)
+        self.assertEqual(rev_get.context['matching']['proposed_haji_id'], haji.pk)
+        self.assertFalse(rev_get.context['matching']['is_uncertain'])
+
+        # Confirm with a manual correction on duration_of_stay
+        confirm_visa = self.client.post(
+            reverse('documents:ocr_review', kwargs={'doc_id': visa_doc.pk}),
+            {
+                'action': 'confirm',
+                'selected_haji_id': str(haji.pk),
+                'field_visa_number': 'KSA99887766',
+                'field_visa_holder_name': 'Zaid Siddiqui',
+                'field_passport_number': 'VA792612',
+                'field_visa_type': 'Umrah Visa',
+                'field_visa_category': 'Umrah',
+                'field_visa_issue_date': '2026-05-01',
+                'field_visa_expiry_date': '2026-05-30',
+                'field_entry_type': 'Single',
+                'field_duration_of_stay': '45 Days',
+                'field_visa_issuing_authority': 'Ministry of Foreign Affairs - Kingdom of Saudi Arabia',
+                'field_visa_status': 'Valid',
+                'field_visa_remarks': 'MOFA verified',
+            },
+        )
+        self.assertRedirects(confirm_visa, reverse('hajis:detail', kwargs={'pk': haji.pk}))
+        visa_rec = HajiVisa.objects.get(haji=haji)
+        self.assertEqual(visa_rec.visa_number, 'KSA99887766')
+        self.assertEqual(visa_rec.duration_of_stay, '45 Days')
+        self.assertEqual(visa_rec.verification_status, HajiVisa.REVIEW_CORRECTED)
+        self.assertTrue(
+            DocumentFieldExtraction.objects.filter(
+                document=visa_doc,
+                field_name='duration_of_stay',
+                verification_status=DocumentFieldExtraction.STATUS_CORRECTED_MANUALLY,
+            ).exists()
+        )
+        self.assertTrue(
+            DocumentFieldExtraction.objects.filter(
+                document=visa_doc,
+                field_name='visa_number',
+                verification_status=DocumentFieldExtraction.STATUS_CONFIRMED,
+            ).exists()
+        )
+
+        # 2. Multi-segment Flight Ticket PDF -> auto-detects FLIGHT_TICKET, saves HajiFlightTicket & blank tentative dates
+        ticket_pdf = _render_lines_to_pdf_bytes([
+            'ELECTRONIC TICKET / ITINERARY',
+            'Passenger Name: ZAID SIDDIQUI',
+            'Ticket Number: 065-2411998877',
+            'PNR: X9K8M2',
+            'Airline Name: Saudia Airlines',
+            'Flight Number: SV 771',
+            'Departure Airport: Mumbai (BOM)',
+            'Arrival Airport: Jeddah (JED)',
+            'Departure Date: 10/06/2026',
+            'Departure Time: 08:30',
+            'Arrival Date: 10/06/2026',
+            'Arrival Time: 12:15',
+            'Baggage Allowance: 46 KG (2x23KG)',
+            'Seat Number: 14A',
+            'Ticket Status: Confirmed',
+            'Onward SV 771 BOM -> JED 10/06/2026',
+            'Return Flight: SV 772 MED -> BOM 25/06/2026 16:40',
+        ])
+        self.client.post(
+            reverse('documents:ocr_center'),
+            {
+                'document_type': 'AUTO',
+                'sync': '1',
+                'file': SimpleUploadedFile('eticket.pdf', ticket_pdf, content_type='application/pdf'),
+            },
+        )
+        tkt_doc = HajiDocument.objects.order_by('-id').first()
+        self.assertEqual(tkt_doc.document_type, HajiDocument.TYPE_FLIGHT_TICKET)
+        tkt_ext = tkt_doc.latest_extraction
+        self.assertEqual(tkt_ext.extracted_data.get('pnr'), 'X9K8M2')
+        self.assertIn('SV 772', tkt_ext.extracted_data.get('return_flight_details', ''))
+        self.assertGreaterEqual(len(tkt_ext.extracted_data.get('segments_json') or []), 2)
+
+        self.client.post(
+            reverse('documents:ocr_review', kwargs={'doc_id': tkt_doc.pk}),
+            {
+                'action': 'confirm',
+                'selected_haji_id': str(haji.pk),
+                **{f'field_{k}': str(v) for k, v in tkt_ext.extracted_data.items() if k != 'segments_json'},
+            },
+        )
+        ft_rec = HajiFlightTicket.objects.get(haji=haji)
+        self.assertEqual(ft_rec.pnr, 'X9K8M2')
+        haji.refresh_from_db()
+        self.assertEqual(haji.departure_place, 'Mumbai (BOM)')
+        self.assertEqual(haji.tentative_departure_date.isoformat(), '2026-06-10')
+
+        # 3. Travel Insurance PDF -> auto-detects INSURANCE & attaches on confirmation
+        ins_pdf = _render_lines_to_pdf_bytes([
+            'CERTIFICATE OF TRAVEL INSURANCE',
+            'Insurance Provider: Tawuniya Travel Cover',
+            'Policy Number: POL-UMR-774411',
+            'Policy Holder Name: ZAID SIDDIQUI',
+            'Passport No: VA792612',
+            'Policy Type: Umrah Comprehensive',
+            'Policy Start Date: 09/06/2026',
+            'Policy End Date: 30/06/2026',
+            'Coverage Amount: USD 50,000',
+            'Emergency Assistance: +966 11 400 9999',
+            'Insurance Status: Active',
+        ])
+        self.client.post(
+            reverse('documents:ocr_center'),
+            {
+                'document_type': 'AUTO',
+                'sync': '1',
+                'file': SimpleUploadedFile('insurance.pdf', ins_pdf, content_type='application/pdf'),
+            },
+        )
+        ins_doc = HajiDocument.objects.order_by('-id').first()
+        self.assertEqual(ins_doc.document_type, HajiDocument.TYPE_INSURANCE)
+        ins_ext = ins_doc.latest_extraction
+        self.assertEqual(ins_ext.extracted_data.get('policy_number'), 'POL-UMR-774411')
+        self.assertEqual(ins_ext.extracted_data.get('coverage_currency'), 'USD')
+        self.client.post(
+            reverse('documents:ocr_review', kwargs={'doc_id': ins_doc.pk}),
+            {
+                'action': 'confirm',
+                'selected_haji_id': str(haji.pk),
+                **{f'field_{k}': str(v) for k, v in ins_ext.extracted_data.items()},
+            },
+        )
+        self.assertTrue(HajiTravelInsurance.objects.filter(haji=haji, policy_number='POL-UMR-774411').exists())
+
+        # 4. Digital Model Agreement PDF -> extracts fields WITHOUT modifying Booking.agreement_amount or creating payments
+        agr_pdf = _render_lines_to_digital_pdf_bytes([
+            'AL MUQADDAS MODEL AGREEMENT',
+            'Haji Name: ZAID SIDDIQUI',
+            f'Registration Number: {haji.formatted_serial}',
+            'Agreement Number: AGR-OCR-2026-99',
+            'Agreement Date: 01/05/2026',
+            'Package Name: Deluxe Long Package',
+            'Departure Date: 10/06/2026',
+            'Package Amount: INR 495,000',
+            'Advance Payment: INR 100,000',
+            'Remaining Balance: INR 395,000',
+            'Terms and Conditions: Visa issuance is subject to Ministry approval.',
+        ])
+        self.client.post(
+            reverse('documents:ocr_center'),
+            {
+                'document_type': 'AUTO',
+                'sync': '1',
+                'file': SimpleUploadedFile('model_agreement.pdf', agr_pdf, content_type='application/pdf'),
+            },
+        )
+        agr_doc = HajiDocument.objects.order_by('-id').first()
+        self.assertEqual(agr_doc.document_type, HajiDocument.TYPE_AGREEMENT)
+        agr_ext = agr_doc.latest_extraction
+        self.assertEqual(agr_ext.extracted_data.get('agreement_number'), 'AGR-OCR-2026-99')
+        self.client.post(
+            reverse('documents:ocr_review', kwargs={'doc_id': agr_doc.pk}),
+            {
+                'action': 'confirm',
+                'selected_haji_id': str(haji.pk),
+                **{f'field_{k}': str(v) for k, v in agr_ext.extracted_data.items()},
+            },
+        )
+        booking.refresh_from_db()
+        self.assertEqual(booking.agreement_amount, Decimal('430000.00'))
+        self.assertEqual(PaymentTransaction.objects.filter(haji=haji).count(), 0)
+        self.assertTrue(ModelAgreement.objects.filter(haji=haji, agreement_number='AGR-OCR-2026-99').exists())
+
+        # 5. Uncertain multiple-Haji match asks user rather than attaching automatically
+        Haji.objects.create(full_name='Zaid', surname='Siddiqui', contact_number='9820055599', city='Surat')
+        name_only_pdf = _render_lines_to_pdf_bytes([
+            'UMRAH VISA',
+            'Visa No: KSA11223344',
+            'Visa Holder Name: ZAID SIDDIQUI',
+            'Duration of Stay: 30 Days',
+        ])
+        self.client.post(
+            reverse('documents:ocr_center'),
+            {
+                'document_type': 'VISA',
+                'sync': '1',
+                'file': SimpleUploadedFile('ambiguous_visa.pdf', name_only_pdf, content_type='application/pdf'),
+            },
+        )
+        amb_doc = HajiDocument.objects.order_by('-id').first()
+        amb_rev = self.client.get(reverse('documents:ocr_review', kwargs={'doc_id': amb_doc.pk}))
+        self.assertTrue(amb_rev.context['matching']['is_uncertain'])
+        self.assertIsNone(amb_rev.context['matching']['proposed_haji_id'])
+        self.assertIsNone(amb_doc.haji_id)
+
+        # Reject action marks REJECTED and never touches Haji profile
+        rej_res = self.client.post(
+            reverse('documents:ocr_review', kwargs={'doc_id': amb_doc.pk}),
+            {'action': 'reject'},
+        )
+        self.assertRedirects(rej_res, reverse('documents:ocr_history'))
+        amb_doc.refresh_from_db()
+        self.assertEqual(amb_doc.latest_extraction.verification_status, DocumentExtraction.VERIFY_REJECTED)
+        self.assertIsNone(amb_doc.haji_id)
+
+        # OCR History renders all documents cleanly without exposing raw Aadhaar
+        hist_res = self.client.get(reverse('documents:ocr_history'))
+        self.assertEqual(hist_res.status_code, 200)
+        self.assertContains(hist_res, 'KSA99887766')
+        self.assertContains(hist_res, 'X9K8M2')
+
+        # Haji Profile renders confirmed Visa, Flight Ticket & Insurance cards cleanly
+        detail_res = self.client.get(reverse('hajis:detail', kwargs={'pk': haji.pk}))
+        self.assertEqual(detail_res.status_code, 200)
+        self.assertContains(detail_res, 'KSA99887766')
+        self.assertContains(detail_res, 'X9K8M2')
+        self.assertContains(detail_res, 'POL-UMR-774411')
+
+        # ModelAgreement OCR action routes cleanly into Review Screen
+        agr_obj = ModelAgreement.objects.get(haji=haji, agreement_number='AGR-OCR-2026-99')
+        agr_ocr_res = self.client.get(reverse('agreements:extract_ocr', kwargs={'pk': agr_obj.pk}))
+        self.assertEqual(agr_ocr_res.status_code, 302)
+        self.assertIn('/documents/ocr/', agr_ocr_res['Location'])
+

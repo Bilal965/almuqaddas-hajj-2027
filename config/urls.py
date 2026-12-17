@@ -6,6 +6,8 @@ from hajis.views import dashboard_view
 urlpatterns = [
     path('django-admin/', admin.site.urls),
     path('platform/', include('platform_admin.urls')),
+    # Mobile & Integration Versioned REST API
+    path('api/v1/', include('api.urls')),
     # Tenant Portal Routes
     path('', dashboard_view, name='dashboard'),
     path('accounts/', include('accounts.urls')),

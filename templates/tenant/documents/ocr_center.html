@@ -1,0 +1,123 @@
+{% extends 'base.html' %}
+{% block title %}Document OCR &amp; Auto-Extraction — {{ crm_company_name }}{% endblock %}
+{% block page_heading %}Document OCR &amp; Auto-Extraction{% endblock %}
+
+{% block content %}
+<div class="row g-4">
+  <div class="col-12 col-lg-5">
+    <div class="md3-card">
+      <div class="md3-card-header">
+        <h2 class="md3-card-title">
+          <span class="material-symbols-outlined">document_scanner</span>
+          <span>Upload Document for OCR</span>
+        </h2>
+        <span class="md3-badge badge-overpaid">PDF · JPG · PNG</span>
+      </div>
+      <div class="md3-card-body">
+        <p class="small text-muted mb-3">
+          Upload Passport, PAN, Aadhaar, Saudi Visa, Flight Ticket, Travel Insurance, or Model Agreement PDF/images.
+          Extracted fields always open in an editable <strong>Review &amp; Confirmation</strong> screen — existing Haji data is never silently overwritten.
+        </p>
+
+        <form method="post" enctype="multipart/form-data" novalidate>
+          {% csrf_token %}
+          <div class="mb-3">
+            <label class="md3-field-label" for="{{ form.document_type.id_for_label }}">Document Type</label>
+            {{ form.document_type }}
+            <div class="form-text small">Leave on Auto-Detect to classify automatically, or choose manually.</div>
+          </div>
+
+          <div class="mb-3">
+            <label class="md3-field-label" for="{{ form.haji.id_for_label }}">Target Haji Profile (Optional)</label>
+            {{ form.haji }}
+            <div class="form-text small">Leave blank to use Smart Haji Matching from passport/name/registration number.</div>
+          </div>
+
+          <div class="mb-3">
+            <label class="md3-field-label" for="{{ form.title.id_for_label }}">Label / Notes (Optional)</label>
+            {{ form.title }}
+          </div>
+
+          <div class="mb-3">
+            <label class="md3-field-label" for="{{ form.file.id_for_label }}">Select PDF or Image (Max 5 MB)</label>
+            {{ form.file }}
+          </div>
+
+          {% if form.errors %}
+          <div class="alert alert-danger small rounded-3 py-2 px-3">
+            {% for field, errs in form.errors.items %}{{ errs|join:", " }} {% endfor %}
+          </div>
+          {% endif %}
+
+          <div class="d-flex flex-wrap gap-2">
+            <button type="submit" class="md3-btn md3-btn-primary flex-grow-1">
+              <span class="material-symbols-outlined" style="font-size:18px;">auto_fix_high</span>
+              <span>Upload &amp; Extract Data</span>
+            </button>
+            <a href="{% url 'documents:ocr_history' %}" class="md3-btn md3-btn-tonal">OCR History</a>
+          </div>
+        </form>
+      </div>
+    </div>
+  </div>
+
+  <div class="col-12 col-lg-7">
+    <div class="md3-card">
+      <div class="md3-card-header">
+        <h2 class="md3-card-title">
+          <span class="material-symbols-outlined">history</span>
+          <span>Recent OCR Uploads</span>
+        </h2>
+        <a href="{% url 'documents:ocr_history' %}" class="md3-btn md3-btn-sm md3-btn-outlined">View Full History</a>
+      </div>
+      <div class="table-responsive">
+        <table class="md3-table">
+          <thead>
+            <tr>
+              <th>Document</th>
+              <th>Type</th>
+              <th>Haji</th>
+              <th>Status</th>
+              <th class="text-end">Action</th>
+            </tr>
+          </thead>
+          <tbody>
+            {% for d in recent_docs %}
+            <tr>
+              <td class="text-truncate" style="max-width:190px;">
+                <div class="fw-semibold text-truncate">{{ d.original_filename }}</div>
+                <div class="small text-muted">{{ d.uploaded_at|date:"d M Y, H:i" }}</div>
+              </td>
+              <td><span class="small fw-semibold">{{ d.get_document_type_display }}</span></td>
+              <td>
+                {% if d.haji %}
+                <a href="{% url 'hajis:detail' d.haji_id %}" class="fw-semibold text-decoration-none">{{ d.haji.display_name }}</a>
+                {% else %}
+                <span class="text-muted small">Pending Match</span>
+                {% endif %}
+              </td>
+              <td>
+                {% if d.ocr_status == 'COMPLETED' %}
+                <span class="ocr-status-pill ocr-pill-green">Confirmed</span>
+                {% elif d.ocr_status == 'NEEDS_REVIEW' %}
+                <span class="ocr-status-pill ocr-pill-amber">Needs Review</span>
+                {% elif d.ocr_status == 'FAILED' %}
+                <span class="ocr-status-pill ocr-pill-red">Failed</span>
+                {% else %}
+                <span class="ocr-status-pill ocr-pill-amber">{{ d.get_ocr_status_display }}</span>
+                {% endif %}
+              </td>
+              <td class="text-end">
+                <a href="{% url 'documents:ocr_review' d.pk %}" class="md3-btn md3-btn-sm md3-btn-tonal">Review</a>
+              </td>
+            </tr>
+            {% empty %}
+            <tr><td colspan="5" class="text-center py-4 text-muted">No OCR documents uploaded yet.</td></tr>
+            {% endfor %}
+          </tbody>
+        </table>
+      </div>
+    </div>
+  </div>
+</div>
+{% endblock %}

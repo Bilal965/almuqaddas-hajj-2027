@@ -93,6 +93,22 @@
         <span class="material-symbols-outlined">description</span>
         <span>Model Agreements</span>
       </a>
+      {% if request.user.can_upload_identity_docs or request.user.can_manage_operations %}
+      <a href="{% url 'documents:ocr_center' %}" class="crm-nav-link {% if active_nav == 'ocr_center' %}active{% endif %}">
+        <span class="material-symbols-outlined">document_scanner</span>
+        <span>OCR Extraction</span>
+      </a>
+      <a href="{% url 'documents:ocr_history' %}" class="crm-nav-link {% if active_nav == 'ocr_history' %}active{% endif %}">
+        <span class="material-symbols-outlined">fact_check</span>
+        <span>OCR History</span>
+      </a>
+      {% endif %}
+      {% if request.user.can_view_welcome_kit_reports %}
+      <a href="{% url 'hajis:welcome_kit_reports' %}" class="crm-nav-link {% if active_nav == 'welcome_kit_reports' %}active{% endif %}">
+        <span class="material-symbols-outlined">card_giftcard</span>
+        <span>Welcome Kit OTP</span>
+      </a>
+      {% endif %}
       <a href="{% url 'agreements:email_history' %}" class="crm-nav-link {% if active_nav == 'agreement_emails' %}active{% endif %}">
         <span class="material-symbols-outlined">mark_email_read</span>
         <span>Agreement Email Logs</span>

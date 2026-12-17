@@ -534,3 +534,50 @@ def agreement_reports_view(request):
             'active_nav': 'agreement_reports',
         },
     )
+
+
+@permission_check(lambda u: u.can_manage_agreements, 'You do not have permission to extract Model Agreement data.')
+def agreement_extract_ocr_view(request, pk: int):
+    """Run OCR/PDF extraction on an existing ModelAgreement and open the Review Screen (without auto-modifying finances)."""
+    import hashlib
+    from django.core.files.base import File
+    from documents.models import HajiDocument
+    from documents.tasks import dispatch_document_ocr
+
+    agr = get_object_or_404(ModelAgreement.objects.select_related('haji'), pk=pk, haji__is_deleted=False)
+    if not agr.pdf_file or not os.path.exists(agr.pdf_file.path):
+        messages.error(request, 'Agreement PDF file is missing on disk.')
+        return redirect('agreements:detail', pk=agr.pk)
+
+    with open(agr.pdf_file.path, 'rb') as fh:
+        raw_bytes = fh.read()
+    fhash = hashlib.sha256(raw_bytes).hexdigest()
+
+    existing_doc = HajiDocument.objects.filter(
+        haji=agr.haji,
+        document_type=HajiDocument.TYPE_AGREEMENT,
+        file_sha256=fhash,
+    ).order_by('-id').first()
+
+    if existing_doc:
+        doc = existing_doc
+        if doc.ocr_status not in (HajiDocument.OCR_COMPLETED, HajiDocument.OCR_NEEDS_REVIEW):
+            dispatch_document_ocr(doc.pk, sync=True)
+    else:
+        with open(agr.pdf_file.path, 'rb') as fh:
+            doc = HajiDocument.objects.create(
+                haji=agr.haji,
+                document_type=HajiDocument.TYPE_AGREEMENT,
+                title=agr.title,
+                file=File(fh, name=os.path.basename(agr.original_filename or f'{agr.agreement_id}.pdf')),
+                original_filename=os.path.basename(agr.original_filename or f'{agr.agreement_id}.pdf'),
+                mime_type='application/pdf',
+                file_size=len(raw_bytes),
+                file_sha256=fhash,
+                processing_status=HajiDocument.PROC_UPLOADED,
+                ocr_status=HajiDocument.OCR_PENDING,
+                uploaded_by=request.user,
+            )
+        dispatch_document_ocr(doc.pk, sync=True)
+
+    return redirect('documents:ocr_review', doc_id=doc.pk)

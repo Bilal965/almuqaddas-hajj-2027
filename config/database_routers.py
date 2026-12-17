@@ -16,6 +16,7 @@ TENANT_APP_LABELS = {
     'bulk_imports',
     'reports',
     'audit',
+    'api',
 }
 SHARED_META_LABELS = {'auth', 'contenttypes'}
 

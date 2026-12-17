@@ -182,10 +182,30 @@ class CustomUser(AbstractUser):
         if self.can_view_sensitive_identity:
             return True
         if self.is_accounts_staff:
-            return doc_type in ('PAYMENT_RECEIPT', 'PHOTO')
+            return doc_type in ('PAYMENT_RECEIPT', 'PHOTO', 'AGREEMENT')
         if self.is_operations_staff:
-            return doc_type in ('VACCINATION', 'PHOTO')
+            return doc_type in ('VACCINATION', 'PHOTO', 'VISA', 'FLIGHT_TICKET', 'INSURANCE')
         return False
+
+    @property
+    def can_verify_welcome_kit(self):
+        return self.is_company_admin or self.role in (
+            self.ROLE_MANAGER,
+            self.ROLE_BOOKING_STAFF,
+            self.ROLE_OPERATIONS_STAFF,
+        )
+
+    @property
+    def can_view_welcome_kit_reports(self):
+        return self.is_company_admin or self.role in (
+            self.ROLE_MANAGER,
+            self.ROLE_BOOKING_STAFF,
+            self.ROLE_OPERATIONS_STAFF,
+        )
+
+    @property
+    def can_authorize_welcome_kit_exception(self):
+        return self.is_company_admin
 
 
 class CompanySettings(models.Model):
@@ -251,6 +271,15 @@ class CompanySettings(models.Model):
         default='',
         help_text='Optional comma-separated regex patterns (e.g. ^[A-Z]{2}[0-9]{6}$)',
     )
+
+    # F. Welcome Kit OTP & SMS Settings
+    welcome_kit_otp_expiry_minutes = models.PositiveIntegerField(default=5)
+    welcome_kit_otp_max_attempts = models.PositiveIntegerField(default=5)
+    welcome_kit_otp_resend_cooldown_seconds = models.PositiveIntegerField(default=45)
+    welcome_kit_otp_rate_limit_window_minutes = models.PositiveIntegerField(default=60)
+    welcome_kit_otp_max_requests_per_window = models.PositiveIntegerField(default=5)
+    welcome_kit_sms_sender_id = models.CharField(max_length=20, blank=True, default='')
+    welcome_kit_sms_template_id = models.CharField(max_length=100, blank=True, default='')
 
     updated_at = models.DateTimeField(auto_now=True)
 
