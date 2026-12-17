@@ -23,3 +23,8 @@ SECURE_HSTS_PRELOAD = os.environ.get('SECURE_HSTS_PRELOAD', 'False').strip().low
 
 SECURE_PROXY_SSL_HEADER = ('HTTP_X_FORWARDED_PROTO', 'https')
 SECURE_CROSS_ORIGIN_OPENER_POLICY = 'same-origin' if SESSION_COOKIE_SECURE else None
+
+if not os.environ.get('CORS_ALLOWED_ORIGINS', '').strip():
+    CORS_ALLOW_ALL_ORIGINS = (
+        os.environ.get('CORS_ALLOW_ALL_ORIGINS', 'False').strip().lower() in ('1', 'true', 'yes')
+    )

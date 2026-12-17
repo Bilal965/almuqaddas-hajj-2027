@@ -53,6 +53,10 @@ class MultiTenantTestCase(TransactionTestCase):
         self._tmp_backup = tempfile.mkdtemp()
 
         self._settings_ctx = override_settings(
+            ALLOWED_HOSTS=['*', '.localhost'],
+            PLATFORM_DOMAIN='localhost',
+            SESSION_COOKIE_SECURE=False,
+            CSRF_COOKIE_SECURE=False,
             TENANT_DB_DIR=self._make_path(self._tmp_dir),
             MEDIA_ROOT=self._make_path(self._tmp_media),
             BACKUP_DIR=self._make_path(self._tmp_backup),
